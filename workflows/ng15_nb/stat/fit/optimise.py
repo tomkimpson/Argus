@@ -381,37 +381,51 @@ def main():
     print(f"{len(labels)} starts, {int(failed.sum())} non-finite at x0", flush=True)
     if failed.any():
         print("non-finite at x0:", [labels[i] for i in np.where(failed)[0]], flush=True)
-    chunks = [slice(i, i + args.chunk) for i in range(0, len(labels), args.chunk)]
 
     def step_all(u, state, done):
-        """The vmapped step, a chunk of starts at a time (same arithmetic, less memory)."""
-        outs = [
-            pieces["step"](
-                u[c], jax.tree_util.tree_map(lambda a: a[c], state), jnp.asarray(done[c])
+        """One vmapped step over the active (not done, not failed) starts only, a chunk
+        at a time. A short last chunk is padded with a repeat of its first start, marked
+        done so the step leaves it unchanged, and the pad is dropped before scattering.
+        Converged and failed starts are never stepped: a failed start's objective is inf,
+        so its line search would run to the cap and hold its whole chunk there."""
+        active = np.where(~done)[0]
+        ls_all = np.zeros(len(done), dtype=int)
+        for i in range(0, len(active), args.chunk):
+            idx = active[i : i + args.chunk]
+            k = len(idx)
+            pad = np.concatenate([idx, np.full(args.chunk - k, idx[0])])
+            mask = np.arange(args.chunk) >= k
+            take = lambda a: a[pad]  # noqa: E731
+            u_c, s_c, ls = pieces["step"](
+                u[pad], jax.tree_util.tree_map(take, state), jnp.asarray(mask)
             )
-            for c in chunks
-        ]
-        cat = lambda *a: jnp.concatenate(a)  # noqa: E731
-        return (
-            cat(*[o[0] for o in outs]),
-            jax.tree_util.tree_map(cat, *[o[1] for o in outs]),
-            cat(*[o[2] for o in outs]),
-        )
+            put = lambda a, b: a.at[idx].set(b[:k])  # noqa: E731
+            u = put(u, u_c)
+            state = jax.tree_util.tree_map(put, state, s_c)
+            ls_all[idx] = np.asarray(ls)[:k]
+        return u, state, ls_all
 
     gmax = np.full(len(labels), np.nan)
+    ls_hist = []
     t_start = time.perf_counter()
     while it < args.max_iter and not done.all():
         t = time.perf_counter()
         u, state, ls = step_all(u, state, done)
-        v, gx, x = pieces["lnl_gx"](u)
-        v = np.asarray(jax.block_until_ready(v))
+        # The line search leaves lnL at the accepted point in the state: no extra
+        # evaluation. A failed start keeps its non-finite start value.
+        v = -np.asarray(jax.block_until_ready(optax.tree_utils.tree_get(state, "value")))
+        v = np.where(failed, hist[0], v)
         wall.append(time.perf_counter() - t)
-        # One value-and-grad for the step plus the line search's, plus lnl_gx.
-        evals.append(int(np.max(np.asarray(ls))) + 2)
+        # Line-search evaluations, plus the step's own value-and-grad, of the slowest
+        # active start (from iteration 26 of the NG15 run on; before that, + 2).
+        evals.append(int(np.max(ls[~done], initial=0)) + 1)
+        ls_hist.append(ls)
         hist.append(v)
         it += 1
         if it % CHECK == 0 and len(hist) > WINDOW:
-            rise = hist[-1] - hist[-1 - WINDOW]
+            _, gx, x = pieces["lnl_gx"](u)
+            with np.errstate(invalid="ignore"):
+                rise = hist[-1] - hist[-1 - WINDOW]
             pg = projected_gradient(np.asarray(gx), np.asarray(x), lo, hi)
             gmax = np.max(np.abs(pg), axis=1)
             newly = (~done) & np.isfinite(v) & (rise < DLNL_TOL) & (gmax < GTOL)
@@ -419,7 +433,8 @@ def main():
             print(
                 f"it {it}: best {np.nanmax(v):.4f}, converged {int((done & ~failed).sum())}"
                 f"/{len(labels)}, mean {np.mean(wall[-CHECK:]):.2f} s/it, "
-                f"max ls {max(evals[-CHECK:]) - 2}",
+                f"ls per active start (mean over window) "
+                f"{np.round(np.mean(ls_hist[-CHECK:], axis=0)[~done], 1).tolist()}",
                 flush=True,
             )
         if it % args.ckpt_every == 0:
