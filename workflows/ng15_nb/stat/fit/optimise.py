@@ -314,6 +314,12 @@ def main():
     ap.add_argument("--max-iter", type=int, default=2000)
     ap.add_argument("--max-ls", type=int, default=10)
     ap.add_argument("--ckpt-every", type=int, default=25)
+    ap.add_argument(
+        "--chunk",
+        type=int,
+        default=8,
+        help="starts per vmapped step (32 at once needs 66 GB on the 67-pulsar filter)",
+    )
     args = ap.parse_args()
 
     names = args.names.split(",") if args.names else None
@@ -373,12 +379,30 @@ def main():
         it, u, state, done, failed, hist, evals, wall = load_ckpt(ckpt, state)
         print(f"resumed at iteration {it}", flush=True)
     print(f"{len(labels)} starts, {int(failed.sum())} non-finite at x0", flush=True)
+    if failed.any():
+        print("non-finite at x0:", [labels[i] for i in np.where(failed)[0]], flush=True)
+    chunks = [slice(i, i + args.chunk) for i in range(0, len(labels), args.chunk)]
+
+    def step_all(u, state, done):
+        """The vmapped step, a chunk of starts at a time (same arithmetic, less memory)."""
+        outs = [
+            pieces["step"](
+                u[c], jax.tree_util.tree_map(lambda a: a[c], state), jnp.asarray(done[c])
+            )
+            for c in chunks
+        ]
+        cat = lambda *a: jnp.concatenate(a)  # noqa: E731
+        return (
+            cat(*[o[0] for o in outs]),
+            jax.tree_util.tree_map(cat, *[o[1] for o in outs]),
+            cat(*[o[2] for o in outs]),
+        )
 
     gmax = np.full(len(labels), np.nan)
     t_start = time.perf_counter()
     while it < args.max_iter and not done.all():
         t = time.perf_counter()
-        u, state, ls = pieces["step"](u, state, jnp.asarray(done))
+        u, state, ls = step_all(u, state, done)
         v, gx, x = pieces["lnl_gx"](u)
         v = np.asarray(jax.block_until_ready(v))
         wall.append(time.perf_counter() - t)
