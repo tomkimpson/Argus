@@ -71,3 +71,22 @@ def test_starts_seeded_inside_box_and_from_argus():
         for n in NAMES
     ]
     assert np.all(np.abs(a[4:, 2 : 2 + len(NAMES)] - med) < 1.0)
+
+
+def test_probe_starts_are_argus_draws():
+    pytest.importorskip("h5py")
+    rec = json.loads(opt.og.INPUTS_JSON.read_text())["inputs"]["v3_probe_eps000"]
+    if not Path(rec["path"]).exists():
+        pytest.skip("probe draws not on this machine")
+    import common
+
+    names = common.pulsars()
+    lo, hi, _ = opt.read_box(len(names))
+    x0, labels = opt.make_starts(names, lo, hi, 2, 0, seed=3, n_probe=4)
+    draws = opt.probe_x()
+    for row, lab in zip(x0[2:], labels[2:]):
+        c, d = (int(t) for t in lab[len("probe_c"):].split("d"))
+        margin = opt.START_MARGIN * (hi - lo)
+        assert np.allclose(row, np.clip(draws[c, d], lo + margin, hi - margin))
+    with pytest.raises(SystemExit):
+        opt.make_starts(NAMES, *opt.read_box(len(NAMES))[:2], 1, 0, seed=3, n_probe=1)

@@ -2,8 +2,8 @@
 """Multi-start maximum likelihood at ε = 0 over the v3 box (detection-statistic spec, Phase 2).
 
     python workflows/ng15_nb/stat/fit/optimise.py --tag subset3 \
-        --names B1855+09,J0030+0451,J0613-0200 --n-box 4 --n-single 4      # task 2.1
-    python workflows/ng15_nb/stat/fit/optimise.py --tag ng15 --n-box 16 --n-single 16  # 2.2
+        --names B1855+09,J0030+0451,J0613-0200 --n-box 4 --n-single 4 --n-probe 0  # 2.1
+    python workflows/ng15_nb/stat/fit/optimise.py --tag ng15   # 2.2: 16 box, 8 single, 8 probe
 
 θ̂ maximises lnL under the UNCORRELATED model: the sparse filter with the ORF set to the
 identity (C = I), constant included (`orf_gradient.make_fns(kf)["lnl_at"](I, p)`). The
@@ -33,8 +33,14 @@ A start whose lnL is non-finite at its initial point is recorded as failed, not 
 Starts (spec D3: none from Discovery): `--n-box` uniform in the box; `--n-single` with
 each pulsar's (σp, γp) drawn from N(median, (q84 − q16)/2) of Argus's own single-pulsar
 posterior (`results/single_psr/argus/<psr>.json`, Phase 3 of the parent spec) and the
-two GW coordinates uniform in the box. All draws are clipped 1e-3 of the box width inside
-the bounds, and seeded.
+two GW coordinates uniform in the box; `--n-probe` taken whole from Argus's own v3 probe
+draws (67 pulsars only; spec D3 as amended 2026-12-01), chosen without replacement by the
+seed. All starts are clipped 1e-3 of the box width inside the bounds, and seeded.
+
+The surface is multimodal (spec §12, 2026-12-01): starts settle in basins that differ in
+which component owns each pulsar's red signal, so the best optimum is the best basin found.
+On the full array the summary records the highest stored lnL of the probe draws, which the
+best optimum must reach (task 2.2's guard).
 
 Tracked outputs: `results/stat/fit/<tag>/` (starts, optima, convergence history, timing).
 The checkpoint (optimiser state) goes to the gitignored `outputs/stat/fit/<tag>/`.
@@ -135,8 +141,18 @@ def projected_gradient(gx, x, lo, hi):
 # ---------------------------------------------------------------------------- starts
 
 
-def make_starts(names, lo, hi, n_box, n_single, seed):
-    """(x0 (n_box + n_single, 2 + 2N), labels), seeded; no Discovery input (spec D3)."""
+def probe_x():
+    """The 400 v3 probe draws in box coordinates (n_chain, n_draw, 2 + 2N), hash-checked."""
+    import h5py
+
+    p, extras = og.load_draws()
+    with h5py.File(extras["path"], "r") as f:
+        pivot = f["posterior"]["log10_pivot_psd"][...]
+    return np.concatenate([pivot[..., None], p[..., 1:]], axis=-1)
+
+
+def make_starts(names, lo, hi, n_box, n_single, seed, n_probe=0):
+    """(x0 (n_box + n_single + n_probe, 2 + 2N), labels), seeded; no Discovery input."""
     rng = np.random.default_rng(seed)
     n = len(names)
     width = hi - lo
@@ -152,8 +168,20 @@ def make_starts(names, lo, hi, n_box, n_single, seed):
             mu = q[site]["median"]
             sd = 0.5 * (q[site]["q84"] - q[site]["q16"])
             single[:, col] = rng.normal(mu, sd, size=n_single)
-    x0 = np.clip(np.concatenate([box, single]), a, b)
+    parts = [box, single]
     labels = [f"box{i}" for i in range(n_box)] + [f"single{i}" for i in range(n_single)]
+    if n_probe:
+        import common
+
+        if list(names) != common.pulsars():
+            raise SystemExit("--n-probe needs the full 67-pulsar array in manifest order")
+        draws = probe_x()
+        flat = draws.reshape(-1, draws.shape[-1])
+        pick = np.sort(rng.choice(len(flat), size=n_probe, replace=False))
+        parts.append(flat[pick])
+        n_draw = draws.shape[1]
+        labels += [f"probe_c{k // n_draw}d{k % n_draw}" for k in pick]
+    x0 = np.clip(np.concatenate(parts), a, b)
     return x0, labels
 
 
@@ -280,7 +308,8 @@ def main():
     ap.add_argument("--tag", required=True)
     ap.add_argument("--names", default=None, help="comma-separated subset (default: 67)")
     ap.add_argument("--n-box", type=int, default=16)
-    ap.add_argument("--n-single", type=int, default=16)
+    ap.add_argument("--n-single", type=int, default=8)
+    ap.add_argument("--n-probe", type=int, default=8)
     ap.add_argument("--seed", type=int, default=20261126)
     ap.add_argument("--max-iter", type=int, default=2000)
     ap.add_argument("--max-ls", type=int, default=10)
@@ -298,7 +327,9 @@ def main():
     ck_dir.mkdir(parents=True, exist_ok=True)
     ckpt = ck_dir / "checkpoint.npz"
 
-    x0, labels = make_starts(names, lo, hi, args.n_box, args.n_single, args.seed)
+    x0, labels = make_starts(
+        names, lo, hi, args.n_box, args.n_single, args.seed, n_probe=args.n_probe
+    )
     pieces = build(kf, lo, hi, w, args.max_ls)
     meta = {
         "task": "2.1/2.2",
@@ -406,6 +437,9 @@ def main():
         "n_converged": int(converged.sum()),
         "n_failed": int(failed.sum()),
         "best_lnL": float(np.nanmax(v)),
+        "best_reaches_probe_max": (
+            None if max_draw_lnl is None else bool(np.nanmax(v[converged], initial=-np.inf) >= max_draw_lnl)
+        ),
         "converged_lnL_spread": float(np.ptp(conv_lnl)) if conv_lnl.size else None,
         "optima": optima,
     }
