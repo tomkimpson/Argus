@@ -1,7 +1,7 @@
 # Spec: A one-pass state-space detection statistic for the SGWB on NANOGrav 15-yr data
 
 **Status:** draft
-**Created:** 2026-11-19  ·  **Last amended:** 2026-11-26 (K1/K2 stability gate moved to z units; compute total confirmed)
+**Created:** 2026-11-19  ·  **Last amended:** 2026-12-01 (multimodal noise optimum: task 2.1's check, probe-draw starts, Phase 2 budget)
 **Parent spec:** [`spec/spec.md`](spec.md). This spec replaces the parent's Phases 5–7 and
 its headline claim (§1, K0(b)). The parent's Phases 0–4, its data, compression and reference
 sections (§3 A1–A5, C1–C4; §4 D1–D3, D5; §5 inputs and environments) and its non-goals (§7)
@@ -136,7 +136,11 @@ naturally.
 
 **D2. Headline noise treatment: a best-fit point from a multi-start optimiser, with the
 spread shown.** (User decision, 2026-11-19.)
-- θ̂ maximises lnL at ε = 0 inside the v3 box, from 32 starts run in lockstep on one A100.
+- θ̂ maximises lnL at ε = 0 inside the v3 box, from 32 starts run in lockstep on one A100:
+  16 uniform in the box, 8 from Argus's single-pulsar posteriors, 8 from the 400 v3 probe
+  draws. The surface is multimodal (which component owns each pulsar's red signal), so θ̂
+  is the best of the basins found, not a certified global maximum; the guard is that it
+  must reach the highest lnL among the probe draws. _(amended 2026-12-01)_
 - The paper reports S and p at θ̂, their range across the other optima within ΔlnL ≤ 3 of
   the best (gated, K2), and the spread of S over the 400 existing Argus draws (shown as a
   band, not gated).
@@ -152,8 +156,8 @@ spread of settings and dishonest as a posterior.
 **D3. Argus is independent of Discovery.** (User decision, 2026-11-19.)
 - Nothing from Discovery may seed, warm-start, reweight or tune the Argus result: no
   initial points, mass matrices, step sizes or draws.
-- Optimiser starts come from the prior box or from Argus's own single-pulsar posteriors
-  (parent Phase 3).
+- Optimiser starts come from the prior box, from Argus's own single-pulsar posteriors
+  (parent Phase 3), or from Argus's own v3 probe draws (§2; amended 2026-12-01).
 - Discovery is allowed as a comparison (V5, T1) and as a diagnostic (the appendix ΔlnL
   check in Phase 4).
 
@@ -189,11 +193,14 @@ Inputs, environments, seeds, provenance and pinning are the parent's (§5). Addi
     > gradient with respect to the 67 × 67 ORF is unmeasured; it is assumed equal to one
     > value-plus-gradient.
   - Phase 1: 400 gradients ≈ 1 A100-h, scrambles on CPU. Budget 10 A100-h.
-  - Phase 2: 32 starts × ~1000 lockstep steps × 27 s ≈ 8 h on one A100. Budget 30 A100-h.
+  - Phase 2: 32 starts in lockstep at ≈ 5 likelihood evaluations per step (measured on
+    the 3-pulsar subset, line-search cap 10) × 27 s per batched evaluation ≈ 2.3 min per
+    step; 500–1000 steps ≈ 20–40 h on one A100. Budget 45 A100-h (was 30; amended
+    2026-12-01).
   - Phase 3: ~400 simulated G evaluations plus 20 refits. Budget 50 A100-h.
   - Phase 4: an 11-point profile, each a warm-started re-optimisation. Budget 40 A100-h.
   - Phase S: 100 A100-h (fixed).
-  - Total ≈ 230 A100-h. The parent's 1000 A100-h budget predates the three probes, whose
+  - Total ≈ 245 A100-h (230 confirmed 2026-11-26; +15 for Phase 2 on 2026-12-01). The parent's 1000 A100-h budget predates the three probes, whose
     spend has not been totalled here. The user confirms the new total before Phase 2.
 - **GPUs:** A100 only (`--partition=milan-gpu --gres=gpu:a100:N`). Readouts that take more
   than a minute run on SLURM, not the login node.
@@ -396,11 +403,15 @@ K2 is evaluated.
 **PR:** _not started_
 
 - [ ] 2.1 Optimiser driver over the v3 box at ε = 0, vmapped over 32 starts drawn from the
-      prior box and Argus's own single-pulsar posteriors; convergence test fixed in the
-      script before the run → infra — verify by 8 starts on a 3-pulsar subset of the
-      real data reaching lnL values that agree with each other to ≤ 0.1 nat.
+      prior box, Argus's own single-pulsar posteriors and the v3 probe draws; convergence
+      test fixed in the script before the run → infra — verify by 8 starts on a 3-pulsar
+      subset of the real data where starts that land in the same basin reach lnL values
+      agreeing to ≤ 0.1 nat. _(amended 2026-12-01: was "all 8 agree to ≤ 0.1 nat"; the
+      subset has five basins spanning 1.92 nat, `results/stat/fit/subset3/`)_
 - [ ] 2.2 The 32-start run on NG15 (one A100, checkpointed) → F2 — verify by the count of
-      converged starts and the lnL of each, with no Discovery path in the job's inputs.
+      converged starts and the lnL of each, with no Discovery path in the job's inputs, and
+      by the best lnL reaching at least the highest stored lnL of the 400 probe draws
+      (added 2026-12-01).
 - [ ] 2.3 G, S and p at every converged optimum → F2, T1 — verify by task 1.5's readout
       code run unchanged on the optima.
 - [ ] 2.4 Where θ̂ sits: box edges, the on/off state of each pulsar, and S at θ̂ against the
@@ -502,6 +513,24 @@ points are in the §6 draft flag.
 To be specified when reached. The introduction and abstract come last.
 
 ## 12. Amendment log
+
+### 2026-12-01 — The noise optimum is multimodal
+
+**Trigger:** task 2.1's check failed. On B1855+09, J0030+0451 and J0613−0200, 8 of 8
+starts converged onto five distinct optima spanning 1.92 nat
+(`workflows/ng15_nb/results/stat/fit/subset3/optima.json`). The basins differ in which
+component owns each pulsar's red signal: the common-process corner at log10 γa ≈ −10.9 or
+≈ −7.7, and each pulsar's σp on (≈ −15) or at the −22 floor. Starts in the same basin agree
+to < 1e-3 nat, and a rerun with line-search cap 4 reproduced the same lnL values, so the
+basins are real, not optimiser noise (spec B4, §10). Only 1 of 8 starts found the best.
+The fit costs ≈ 5 likelihood evaluations per step, not the 1 that §5 assumed.
+**Change:** 2.1 now checks same-basin agreement (≤ 0.1 nat). 2.2 adds a global-search
+guard: the best lnL must reach the highest stored lnL of the 400 probe draws. 8 of the 32
+starts come from those draws, which D3 now allows (they are Argus's own). θ̂ is described as
+the best basin found, not a certified global maximum. Phase 2's budget rises from 30 to
+45 A100-h. K2 is unchanged: it already tests S across every optimum within 3 nat of the
+best, which is the right test on a multimodal surface. Phase S is not affected.
+**Sections touched:** §4 (D2, D3), §5, §11 (2.1, 2.2), §12
 
 ### 2026-11-26 — K1/K2 stability gate in z units; compute total confirmed
 
