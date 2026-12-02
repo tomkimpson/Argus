@@ -417,7 +417,8 @@ def main():
         v = np.where(failed, hist[0], v)
         wall.append(time.perf_counter() - t)
         # Line-search evaluations, plus the step's own value-and-grad, of the slowest
-        # active start (from iteration 26 of the NG15 run on; before that, + 2).
+        # active start (from iteration 201 of the NG15 run on; before that, + 2,
+        # and the max was over all 32 starts, failed ones included).
         evals.append(int(np.max(ls[~done], initial=0)) + 1)
         ls_hist.append(ls)
         hist.append(v)
