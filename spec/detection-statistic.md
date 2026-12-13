@@ -325,12 +325,9 @@ Plus:
   built in task 3.2: draw the states and the scalar observations from the model with the
   compression's H rows and σ_w, timing coefficients set to zero (they are marginalised
   under the diffuse prior).]
-- [NEEDS CLARIFICATION: how to simulate the remainder. `build_sparse_inputs` carries
-  initial accumulators (A₀, b₀, c₀) per pulsar, and b₀ and c₀ are computed from the real
-  data's remainder. A simulation that redraws only the scalars would mix real and simulated
-  data and V3 would mean nothing. The simulator must redraw the remainder's b₀ and c₀ from
-  the same model (A₀ depends on the design only), or simulate raw TOAs and recompress.
-  Decided in task 3.2 before any simulated statistic is computed.]
+- ~~How to simulate the remainder~~ — resolved 2026-12-14 (§12): option A, redraw
+  b₀ ~ N(0, A₀) and c₀ ~ χ² from the design, timing coefficients at zero
+  (`results/stat/null/remainder_design_2026-12-14.md`).
 - ~~What replaces θ̂ downstream~~ — resolved 2026-12-14 (§12): simulations at random
   draws scored with Ḡ, no refits.
 - ~~How the amplitude interval is defined at fixed noise~~ — resolved 2026-12-14 (§12):
@@ -468,7 +465,9 @@ are evaluated.
       redrawing the remainder accumulators as well as the scalars (see §9) → F3 — verify,
       at each of 3 probe draws, by (i) the mean parameter gradient of lnL at that θ over 50
       simulated data sets being zero within 3 Monte Carlo standard errors
-      in every parameter, (ii) the normalised innovations having variance 1 within 2 %, and
+      in every parameter (amended 2026-12-14: "within" means |t| ≤ 4.7, the two-sided 1 %
+      family-wise bound over the 136 × 3 = 408 tests; 3 SE would fail a correct simulator
+      ≈ 82 % of the time), (ii) the normalised innovations having variance 1 within 2 %, and
       (iii) no real-data array being read on the simulated path.
 - [ ] 3.3 200 CURN simulations (no cross-correlation), each at a seeded random probe draw
       and scored with Ḡ over the 400 draws (G at every draw saved per simulation); no refits
@@ -558,6 +557,21 @@ points are in the §6 draft flag.
 To be specified when reached. The introduction and abstract come last.
 
 ## 12. Amendment log
+
+### 2026-12-14 (d) — Phase 3 simulator design and check (i)'s threshold
+
+**Trigger:** task 3.2's design step (`results/stat/null/remainder_design_2026-12-14.md`).
+c₀ adds only a constant to lnL; b₀ matters (60 of 67 pulsars have a top A₀ eigenvalue
+> 0.1). Recompressing a simulated per-cell signal leaves b₀ unchanged to 2.6e-15 relative,
+and 1000 recompressed white-noise simulations per pulsar match the closed forms. Check (i)
+as written is 408 t-tests at n = 50, which a correct simulator fails ≈ 82 % of the time.
+**Change (user decisions, 2026-12-14):** the simulator draws the compressed layout
+directly from the model: states from the library's P₀, F and `get_Q_block` (Γ = I for CURN,
+Γ_HD for HD), scalars y = h·x + err·ξ with timing coefficients at zero, b₀ ~ N(0, A₀) and
+c₀ ~ χ² from A₀'s eigendecomposition and n_rem. It does not re-test the compression
+approximation A1; a raw-TOA recompression run on ≈ 10 simulations is offered as a later
+robustness check, not scheduled. Check (i) uses |t| ≤ 4.7 (family-wise 1 %).
+**Sections touched:** §9, §11 (3.2), §12
 
 ### 2026-12-14 (c) — Stale claim text flagged after K2; Phase 2 record corrected
 
