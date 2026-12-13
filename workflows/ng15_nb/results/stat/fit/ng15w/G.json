@@ -1,0 +1,19 @@
+{
+  "task": "2.3 (G at the optima)",
+  "device": "cuda:0",
+  "git_sha": "a25528fc554584aaaa83852d82e76427dcee6081",
+  "G_archive": {
+    "path": "/fred/oz022/tkimpson/Argus/workflows/ng15_nb/outputs/stat/fit/ng15w/G_optima.npz",
+    "sha256": "4815add72e6e865344abd551c5a8e14007c4e9ab778e15e2e2a19734e701855e"
+  },
+  "n_optima": 32,
+  "batch": 8,
+  "wall_s": 48.43623465000019,
+  "n_skipped_failed": 4,
+  "all_finite": true,
+  "lnL_recompute": {
+    "atol": 1e-06,
+    "max_abs_diff": 0.0015505384653806686,
+    "pass": false
+  }
+}
