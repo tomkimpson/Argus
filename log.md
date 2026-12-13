@@ -1,5 +1,30 @@
 # Research log
 
+## 2026-12-13 — Phase 2 option (b): projected L-BFGS rerun; the exit rule fires
+
+**Goal.** Detection-statistic spec Phase 2 (`spec/detection-statistic.md`): fix the best-fit optimiser and rerun the 67-pulsar NG15 fit under a 25 A100-h cap, to see whether the multimodal noise optimum (and K2) survives a better optimiser. Run unattended (night-manager), on branch `phase-2-best-fit-noise`. Note: this log had no entries between 2026-11-19 and now; Phases 0–1 of the detection-statistic spec (PRs #138, #139) happened in between and are recorded in the spec and git.
+
+**What was tried.**
+- Before running, wrote a §12 amendment fixing the exit rule: at the cap, K2 counts as fired if < 8/32 starts converge, or a common-process-off start (log10 pivot < −9) is unconverged within 3 nat of the best, or the near-top z-span exceeds 1. Phase 2 budget amended to ≈ 103 A100-h.
+- Replaced the optimiser with projected L-BFGS + Armijo backtracking (`projected-lbfgs-1`). subset3 check (`results/stat/fit/subset3_pqn/`) passes: same optima, worst same-basin span 0.095 nat, ~3× faster.
+- ng15w: warm-started all 32 starts from the old run's iteration 1225 (Argus's own points; D3 respected). 15-iteration pilot (0.79 A100-h), then a line scan + exact Hessian at the top starts (`stat/fit/line_scan.py`), then a bounded 2.5 h resume to iteration 61 to let single6 settle. The 24 h run was never submitted. Total ≈ 3.8 A100-h.
+
+**What was learned.**
+- Warm start is lossless (every lnL equals its iteration-1225 value).
+- Final near-top set (ΔlnL, z): single4 0/5.06, probe_c1d27 0.61/5.43, single3 (pivot −12.29, common process off) 1.13/3.25, single6 1.82/4.36, probe_c2d98 2.14/5.75. z-span 2.50, and 1.40 without single3 — the spread is not only the GW-off basin.
+- Only 4/32 converged, all 400–670 nat below the best. The reason: at 67 pulsars lnL has a noise floor of 1e-5–5e-4 nat and depends on batch shape (up to 1.5e-3 nat), so line searches stall and GTOL = 1e-2 nat/dex is unreachable. The gradient itself is correct (line-scan slope ratio 1.000 at t = 1e-5).
+- single4 is at its optimum (Newton gain 0.006 nat). single3's local model offers 0.1 nat and its negative-curvature directions involve only per-pulsar σp/γp, not pivot or γa — local evidence only, not a proof that no path to the GW-on region exists.
+- `fit_G.py` fails its own 1e-6 lnL-reproduction check (1.5e-3 nat diff) for the same noise reason; tolerance deliberately left unchanged, so `G.json` records `pass: false`.
+
+**Decisions / dead ends.**
+- Exit rule fires on clauses 1 and 2, evaluated early (~4 h of 25). More iterations looked unlikely to change it given the noise floor. Clause 2's reference was changed after the first readout from "best converged" to "best live" start (no start had converged); clause 1 fires regardless.
+- Unattended choices awaiting the user: warm start + keep all 32, exit clauses 2–3, pivot < −9 as the GW-off definition, stopping early, the clause-2 reference.
+
+**Open threads.**
+- K2 → pivot to option (a), S averaged over the 400 v3 probe draws (recommended), is the user's call.
+- Whether to replace GTOL with a Newton-decrement convergence test (would change what "≥ 8/32 converged" means).
+- What to do about fit_G's 1e-6 tolerance given the lnL noise floor.
+
 ## 2026-11-19 — Lever A read out: the v3 probe fails, narrowly on two criteria and clearly on three
 
 **Goal.** Read the two lever-A results submitted on 2026-11-13: the Discovery OU-14 v3 reference ladder and the Argus v3 probe (γa ≤ −7.0, 150 warmup + 100 samples, 4 × A100).
