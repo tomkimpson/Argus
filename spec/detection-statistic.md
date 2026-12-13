@@ -212,7 +212,9 @@ Inputs, environments, seeds, provenance and pinning are the parent's (§5). Addi
   - Phase 4: no profile; task 4.4's ≈ 2000 Discovery-draw evaluations ≈ 1 A100-h. Budget
     5 A100-h, was 40. _(amended 2026-12-14)_
   - Phase S: 100 A100-h (fixed).
-  - Total ≈ 245 A100-h (230 confirmed 2026-11-26; +15 for Phase 2 on 2026-12-01). The parent's 1000 A100-h budget predates the three probes, whose
+  - Total ≈ 268 A100-h: Phase 1 10, Phase 2 ≈ 103, Phase 3 50, Phase 4 5, Phase S 100
+    (230 confirmed 2026-11-26; +15 for Phase 2 on 2026-12-01; +58 Phase 2 and −35 Phase 4 on
+    2026-12-13/14, not re-confirmed by the user). The parent's 1000 A100-h budget predates the three probes, whose
     spend has not been totalled here. The user confirms the new total before Phase 2.
 - **GPUs:** A100 only (`--partition=milan-gpu --gres=gpu:a100:N`). Readouts that take more
   than a minute run on SLURM, not the login node.
@@ -417,7 +419,7 @@ uncertainties, V1 and V2 pass, and K1 is evaluated in writing.
 **Done when:** ≥ 8 of 32 starts converge, the optima and their S and p are tabulated, and
 K2 is evaluated. _(Closed 2026-12-14 by K2 firing, not by this condition: 4 of 32
 converged. See §12.)_
-**PR:** #140
+**PR:** #140 (merged c26aac7; K2 fired)
 
 - [x] 2.1 Optimiser driver over the v3 box at ε = 0, vmapped over 32 starts drawn from the
       prior box, Argus's own single-pulsar posteriors and the v3 probe draws; convergence
@@ -584,7 +586,7 @@ state, the same test also passes single4 (the best) and box6, giving 6 of 32 —
 (PR #140 review; the user kept 4 of 32 as the record, 2026-12-14). The five end points within
 3 nat of the best were still active when the run stopped (`max_iter` is the label for active
 starts) and have z 5.06, 5.43, 3.25 (single3, common process off), 4.36 and 5.75. That is a
-span of 2.50, or 1.39 without single3. Their S values (10.7, 14.5, 0.0, 4.8, 14.9) all fall below the 5–95 % band
+span of 2.50, or 1.39 without single3. Their S values (10.7, 14.4, 0.0, 4.8, 14.9) all fall below the 5–95 % band
 of the per-draw S (15.7–28.4), which is the §10 risk "a maximum-likelihood noise point
 overfits". About 3.8 of the 25 A100-h were used.
 **Change:** the user switched the headline to the draw-averaged statistic (D2's
