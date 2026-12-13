@@ -196,7 +196,8 @@ Inputs, environments, seeds, provenance and pinning are the parent's (§5). Addi
   - Phase 2: 32 starts in lockstep at ≈ 5 likelihood evaluations per step (measured on
     the 3-pulsar subset, line-search cap 10) × 27 s per batched evaluation ≈ 2.3 min per
     step; 500–1000 steps ≈ 20–40 h on one A100. Budget 45 A100-h (was 30; amended
-    2026-12-01).
+    2026-12-01), now ≈ 103 A100-h: ≈ 78 spent by the first run plus a 25 A100-h capped
+    rerun (amended 2026-12-13).
   - Phase 3: ~400 simulated G evaluations plus 20 refits. Budget 50 A100-h.
   - Phase 4: an 11-point profile, each a warm-started re-optimisation. Budget 40 A100-h.
   - Phase S: 100 A100-h (fixed).
@@ -513,6 +514,36 @@ points are in the §6 draft flag.
 To be specified when reached. The introduction and abstract come last.
 
 ## 12. Amendment log
+
+### 2026-12-13 — Phase 2 optimiser replaced; capped rerun with a committed exit rule
+
+**Trigger:** the 32-start NG15 run (`results/stat/fit/ng15/`, 1225 iterations, ≈ 77 A100-h)
+fired K2 provisionally: the common-process-off optimum (start single3, z = 3.26) sits within
+1.2 nat of the best, against z 5.05–5.75 elsewhere. V1 at single3 and single4 confirms both
+z values are the true derivative (`results/stat/fit/ng15_diag_it1225/v1_points.json`), but
+single3 was still rising and none of the near-best starts had converged. The it-1225
+diagnostic showed the logit-map L-BFGS trapping starts at bounds (dx/du → 0) and its
+convergence test passing lnL drops and edge-crawling starts.
+**Change:** the optimiser is a projected L-BFGS in x with a backtracking Armijo search along
+the clipped path (`optimise.py`, solver `projected-lbfgs-1`). Convergence needs a rise over
+25 iterations in [0, 1e-3) nat and projected |∂lnL/∂x| < 1e-2. The gradient is projected
+only for parameters *on* a bound (was within 1 %), so "≥ 8 of 32 converge" is a stricter
+count than before. A start whose line search fails 3 times running counts as converged only
+if its projected gradient is below 1e-2; converged starts are re-tested at every check.
+Task 2.1's check passes again under the new optimiser (`results/stat/fit/subset3_pqn/`:
+same optima, worst same-basin span 0.095 nat, ≈ 3× less wall time). Task 2.2 reruns as
+`results/stat/fit/ng15w/`, warm-started from the it-1225 points (Argus's own, so D3 holds),
+all 32 starts kept. The rerun and its 25 A100-h cap are the user's decision (2026-12-13);
+the warm start, keeping all 32 starts, the exit rule's second and third clauses and the
+budget figure were decided unattended (night-manager), pending the user's confirmation.
+Phase 2's budget rises from 45 to ≈ 103 A100-h (≈ 78 spent before the rerun). **Exit rule,
+fixed before the rerun:** a start is *common-process-off* when its log10 pivot PSD is below
+−9 (at it 1225 only single3, at −12.29; every other start lies in −6.7 to −4.4). At the
+cap, K2 is taken as fired, and Phase 2 returns to the user to pivot to the draw-averaged
+statistic (D2's alternative, option (a)), if fewer than 8 starts have converged, or any
+common-process-off start is unconverged but within 3 nat of the best, or one converges
+within 3 nat and the z-span across plausible optima exceeds 1. Otherwise θ̂ stands.
+**Sections touched:** §5, §8 (K2 evaluation), §11 (2.1, 2.2), §12
 
 ### 2026-12-01 — The noise optimum is multimodal
 
