@@ -144,6 +144,9 @@ spread shown.** (User decision, 2026-11-19.)
 - The paper reports S and p at θ̂, their range across the other optima within ΔlnL ≤ 3 of
   the best (gated, K2), and the spread of S over the 400 existing Argus draws (shown as a
   band, not gated).
+- _(superseded 2026-12-14: K2 fired and the user switched the headline to the
+  draw-averaged statistic, the alternative below. The optimiser's results stay in the paper
+  as the spread of near-best fits. See §12.)_
 **Why:** an optimiser costs hundreds of gradient evaluations and uses batched throughput
 (0.84 s per evaluation), which a NUTS chain cannot. The unconverged draws are honest as a
 spread of settings and dishonest as a posterior.
@@ -285,7 +288,7 @@ Plus:
   converge, or the statistic across the optima within ΔlnL ≤ 3 of the best spans more than 1
   in z (p-span reported, not gated; amended 2026-11-26). Pivot, with the user, to the
   draw-averaged statistic (D2's alternative) and say in the paper that it is not a posterior
-  average.
+  average. _(Fired 2026-12-14 and the switch was made with the user; see §12.)_
 - **K3 (Phase 3). The null is not calibrated.** V3 fails. The scramble p then means
   nothing at fixed noise. Stop; the fallback is a null built from simulations at θ̂, which
   the user must approve because it makes the significance model-dependent.
@@ -315,6 +318,11 @@ Plus:
   data and V3 would mean nothing. The simulator must redraw the remainder's b₀ and c₀ from
   the same model (A₀ depends on the design only), or simulate raw TOAs and recompress.
   Decided in task 3.2 before any simulated statistic is computed.]
+- [NEEDS CLARIFICATION (added 2026-12-14): what replaces θ̂ now that the headline is the
+  draw-averaged statistic. V3 and tasks 3.2 and 3.4 simulate at θ̂; K3's fallback, K4, F1,
+  F4, T1, B2 and task 4.2 (warm start, lnL(θ̂) check) also name it. One simulation per
+  probe draw is not affordable, because the probe took 4.7 days. Decided with the user
+  before any Phase 3 work starts.]
 - [NEEDS CLARIFICATION: how the amplitude interval is defined at fixed noise. Draft: a
   profile likelihood in the pivot log-PSD with the other 135 parameters re-optimised.
   Decided at the start of Phase 4.]
@@ -400,26 +408,31 @@ uncertainties, V1 and V2 pass, and K1 is evaluated in writing.
 **Depends on:** P1 (K1 passed)
 **Touches:** `workflows/ng15_nb/stat/fit/`, `workflows/ng15_nb/results/stat/fit/`
 **Done when:** ≥ 8 of 32 starts converge, the optima and their S and p are tabulated, and
-K2 is evaluated.
+K2 is evaluated. _(Closed 2026-12-14 by K2 firing, not by this condition: 4 of 32
+converged. See §12.)_
 **PR:** _not started_
 
-- [ ] 2.1 Optimiser driver over the v3 box at ε = 0, vmapped over 32 starts drawn from the
+- [x] 2.1 Optimiser driver over the v3 box at ε = 0, vmapped over 32 starts drawn from the
       prior box, Argus's own single-pulsar posteriors and the v3 probe draws; convergence
       test fixed in the script before the run → infra — verify by 8 starts on a 3-pulsar
       subset of the real data where starts that land in the same basin reach lnL values
       agreeing to ≤ 0.1 nat. _(amended 2026-12-01: was "all 8 agree to ≤ 0.1 nat"; the
       subset has five basins spanning 1.92 nat, `results/stat/fit/subset3/`)_
-- [ ] 2.2 The 32-start run on NG15 (one A100, checkpointed) → F2 — verify by the count of
+- [x] 2.2 The 32-start run on NG15 (one A100, checkpointed) → F2 — verify by the count of
       converged starts and the lnL of each, with no Discovery path in the job's inputs, and
       by the best lnL reaching at least the highest stored lnL of the 400 probe draws
-      (added 2026-12-01).
+      (added 2026-12-01). _(done 2026-12-14, `results/stat/fit/ng15w/`: 4 of 32 converged;
+      best live lnL 7786952.02 against the best probe draw's 7786931.36)_
 - [ ] 2.3 G, S and p at every converged optimum → F2, T1 — verify by task 1.5's readout
-      code run unchanged on the optima.
+      code run unchanged on the optima. _(run on all 32 end points, `readout.json`, but
+      closed without a tick: fit_G's lnL recompute misses its 1e-6 nat tolerance by
+      1.5e-3 nat at 67 pulsars, and `G.json` reads `pass: false`)_
 - [ ] 2.4 Where θ̂ sits: box edges, the on/off state of each pulsar, and S at θ̂ against the
       5–95 % range of S over the 400 draws → §4 text — verify by a table in the results
-      note listing every parameter within 1 % of a bound.
-- [ ] 2.5 Evaluate K2 and fix D2's "plausible optimum" rule → F2 — verify by a dated note
-      and a §12 entry if the rule changes.
+      note listing every parameter within 1 % of a bound. _(superseded 2026-12-14: K2
+      fired, so there is no θ̂)_
+- [x] 2.5 Evaluate K2 and fix D2's "plausible optimum" rule → F2 — verify by a dated note
+      and a §12 entry if the rule changes. _(done 2026-12-14: K2 fired; §12)_
 
 ### Phase 3 — The null, its calibration and the headline number
 
@@ -514,6 +527,35 @@ points are in the §6 draft flag.
 To be specified when reached. The introduction and abstract come last.
 
 ## 12. Amendment log
+
+### 2026-12-14 — K2 fired; the headline becomes the draw-averaged statistic
+
+**Trigger:** the 2026-12-13 exit rule fired on the capped rerun (`results/stat/fit/ng15w/`,
+`readout.json` and `NOTE.md`). Under K2's own first condition, 4 of 32 starts converged
+(box1, box2, box4 and box9), all 400–670 nat below the best end point. The five end points
+within 3 nat of the best are unconverged (stopped at the iteration limit) and have z 5.06,
+5.43, 3.25 (single3, common process off), 4.36 and 5.75. That is a span of 2.50, or 1.40
+without single3. Their S values (10.7, 0.0, 4.8, 14.5, 14.9) all fall below the 5–95 % band
+of the per-draw S (15.7–28.4), which is the §10 risk "a maximum-likelihood noise point
+overfits". About 3.8 of the 25 A100-h were used.
+**Change:** the user switched the headline to the draw-averaged statistic (D2's
+alternative, option (a)) on 2026-12-14. No new compute is needed. S is linear in G, so the
+average of S over the 400 v3 probe draws equals S at their pooled-mean G, which is Phase 1's
+pooled readout (`results/stat/opening/readout.json`): S = 22.07, null mean −0.04 and sd
+3.18 over 5000 scrambles, z = 6.96, p at the floor of 2 × 10⁻⁴; chain z-span 0.30. The
+paper says that this is an average over unconverged draws and not a posterior average. The
+near-best optimiser end points stay in F2 as a spread, unconverged and labelled as such;
+they are not dropped.
+**Not resolved, now moot:** whether GTOL = 1e-2 nat/dex is reachable at the 1e-5 to 5e-4 nat
+lnL noise floor, and whether a Newton-decrement test should replace it. `G.json` still
+reads `pass: false`: the lnL recompute differs by 1.5e-3 nat against a 1e-6 tolerance, which
+was not relaxed. The unattended choices of 2026-12-13 (the warm start, keeping all 32
+starts, exit clauses 2–3, common process off defined as pivot < −9, stopping early, and
+clause 2's reference becoming the best live start) were not confirmed by the user. They do
+not change the verdict, which clause 1 alone gives.
+**Open, for the user before Phase 3:** what replaces θ̂ downstream. V3, tasks 3.2 and 3.4,
+K3's fallback, K4, F1, F4, T1, B2 and task 4.2 all name a single fitted point (§9).
+**Sections touched:** §4 (D2), §8 (K2), §9, §11 (2.1–2.5), §12
 
 ### 2026-12-13 — Phase 2 optimiser replaced; capped rerun with a committed exit rule
 
