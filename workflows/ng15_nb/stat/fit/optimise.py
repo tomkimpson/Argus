@@ -19,17 +19,22 @@ ridge inversion of `argus.parameter_sampling` (`x_to_p`).
 Optimiser (amended, spec §12 draft 2026-12-13; it replaces optax L-BFGS on
 u = logit((x − lo)/(hi − lo)), which the iteration-1225 diagnostic showed trapping starts
 at a bound: dx/du → 0 there, so a parameter whose gradient points back into the box could
-not move, `results/stat/fit/ng15_diag_it1225/`): jaxopt L-BFGS-B (memory 10, zoom line
-search capped at `--max-ls` steps) directly in x with the box as bounds. Iterates are
-projected onto the box, an optimum on an edge sits exactly on it, and a start on a bound
-leaves it when the gradient points inward. Vmapped over a chunk of starts and driven one
-jitted step at a time from Python, so the run checkpoints and counts evaluations.
+not move, `results/stat/fit/ng15_diag_it1225/`): a projected L-BFGS (memory 10) directly
+in x, with a backtracking Armijo line search along the clipped path, capped at `--max-ls`
+evaluations (`solver_pieces`). Iterates stay in the box, an optimum on an edge sits exactly
+on it, and a start on a bound leaves it when the gradient points inward. Vmapped over a
+chunk of starts and driven one jitted step at a time from Python, so the run checkpoints
+and counts evaluations. (jaxopt's L-BFGS-B was tried first and dropped: under vmap its
+line search evaluates both branches of its conds, about 15× the evaluations per step.)
 
 Guards per start:
-- **No step may lower lnL.** A step whose lnL is lower than the start's current value, or
-  non-finite, is rejected: the start keeps its point and its L-BFGS-B state is rebuilt
-  there (memory cleared). `MAX_RESETS` rejections in a row mark the start `stalled`: it is
-  no longer stepped and does not count as converged.
+- **No step may lower lnL.** The line search accepts only a finite lnL that rose by the
+  Armijo margin. If no trial does, the start keeps its point, its memory is cleared and
+  the next first trial is 10× shorter, so each retry differs. `MAX_RESETS` failed line
+  searches in a row mark the start `stalled`: it is
+  no longer stepped, and it counts as converged only if its projected gradient (below) is
+  under `GTOL`; otherwise it is reported as `stalled`. Stalling at an optimum is the
+  normal case, since there no step can raise lnL.
 - **Converged** (tested every `CHECK` iterations): (a) 0 ≤ rise < `DLNL_TOL` nat over the
   last `WINDOW` iterations, and (b) the projected gradient, max |∂lnL/∂x|, is below `GTOL`
   nat per dex, where a component is projected out only when its parameter is ON a bound
@@ -64,6 +69,7 @@ import math
 import sys
 import time
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 
@@ -83,7 +89,9 @@ WINDOW, CHECK = 25, 25
 DLNL_TOL, GTOL, EDGE_FRAC = 1e-3, 1e-2, 1e-2
 START_MARGIN = 1e-3
 BOUND_TOL = 1e-9  # a parameter this close to a bound (fraction of width) is ON it
-MAX_RESETS = 3  # rejected steps in a row before a start is marked stalled
+FIRST_STEP_DEX = 0.1  # largest move of a memoryless first trial (alpha0 = 1)
+ARMIJO_C1 = 1e-4
+MAX_RESETS = 3  # failed line searches in a row before a start is marked stalled
 V2_ATOL = 1e-8
 
 
@@ -218,7 +226,7 @@ STATUS_NAMES = {
 
 
 def build(kf, lo, hi, w, max_ls):
-    """Jitted, vmapped L-BFGS-B pieces over a batch of x (the objective is −lnL)."""
+    """Jitted, vmapped projected L-BFGS pieces over a batch of x (the objective is −lnL)."""
     fns = og.make_fns(kf)
     eye = jnp.eye(kf.Npsr, dtype=jnp.float64)
 
@@ -228,42 +236,147 @@ def build(kf, lo, hi, w, max_ls):
     return {**solver_pieces(lnl_x, lo, hi, max_ls), "lnl_x": lnl_x, "fns": fns}
 
 
-def solver_pieces(lnl, lo, hi, max_ls):
-    """init / step over a batch of x for maximising `lnl` in the box (also used by tests)."""
-    bounds = (jnp.asarray(lo), jnp.asarray(hi))
+class PqnState(NamedTuple):
+    """Per-start state of the projected L-BFGS (all arrays; batched under vmap).
+
+    value, grad: f = −lnL and ∂f/∂x at the current x. S, Y: the last `memory` accepted
+    steps and gradient changes, newest first; n_mem of them are valid. alpha0: the first
+    trial step of the next line search (1 after a success, ×0.1 after each failure).
+    accepted: whether the last step was taken. n_trials: its line-search evaluations."""
+
+    value: jax.Array
+    grad: jax.Array
+    S: jax.Array
+    Y: jax.Array
+    n_mem: jax.Array
+    alpha0: jax.Array
+    accepted: jax.Array
+    n_trials: jax.Array
+
+
+def solver_pieces(lnl, lo, hi, max_ls, memory=10):
+    """init / step over a batch of x for maximising `lnl` in the box (also used by tests).
+
+    Projected L-BFGS with a backtracking Armijo search along the clipped path. Every
+    line-search trial is exactly one value-and-grad, and no `lax.cond` wraps an
+    evaluation, so the cost per step under vmap is the slowest start's trial count.
+    (jaxopt's L-BFGS-B and its zoom search run both branches of their conds under vmap:
+    about 30 evaluations per step per start on a toy surface, against 2 unvmapped.)
+
+    Direction: coordinates on a bound whose gradient points out of the box are held
+    fixed; the L-BFGS two-loop recursion acts on the remaining gradient, and the result
+    is zeroed on the fixed coordinates. If that is not a descent direction, the scaled
+    negative gradient is used. A step with no memory (the first, or after a failure) is
+    scaled to move no coordinate by more than `alpha0 × FIRST_STEP_DEX`.
+    """
+    lo_j, hi_j = jnp.asarray(lo), jnp.asarray(hi)
+    width = hi_j - lo_j
 
     def objective(x):
         v = -lnl(x)
         return jnp.where(jnp.isfinite(v), v, jnp.inf)
 
-    solver = make_solver(objective, max_ls)
+    vg = jax.value_and_grad(objective)
 
     def init_one(x):
-        return solver.init_state(x, bounds=bounds)
+        x = jnp.clip(x, lo_j, hi_j)
+        v, g = vg(x)
+        d = x.shape[0]
+        return PqnState(
+            value=v,
+            grad=g,
+            S=jnp.zeros((memory, d)),
+            Y=jnp.zeros((memory, d)),
+            n_mem=jnp.int32(0),
+            alpha0=jnp.float64(1.0),
+            accepted=jnp.bool_(True),
+            n_trials=jnp.int32(1),
+        )
 
-    def step_one(x, state):
-        out = solver.update(x, state, bounds=bounds)
-        return out.params, out.state
+    def fixed_mask(x, g):
+        on_lo = (x - lo_j) <= BOUND_TOL * width
+        on_hi = (hi_j - x) <= BOUND_TOL * width
+        # f = −lnL is minimised: g > 0 at the lower bound pushes x down, out of the box.
+        return (on_lo & (g > 0)) | (on_hi & (g < 0))
+
+    def two_loop(q, S, Y, n_mem):
+        valid = jnp.arange(memory) < n_mem
+        sy = jnp.sum(S * Y, axis=1)
+        rho = jnp.where(valid, 1.0 / jnp.where(valid, sy, 1.0), 0.0)
+        a = []
+        for i in range(memory):
+            ai = rho[i] * jnp.dot(S[i], q)
+            q = q - ai * Y[i]
+            a.append(ai)
+        yy = jnp.dot(Y[0], Y[0])
+        gamma = jnp.where(n_mem > 0, sy[0] / jnp.where(n_mem > 0, yy, 1.0), 1.0)
+        r = gamma * q
+        for i in reversed(range(memory)):
+            b = rho[i] * jnp.dot(Y[i], r)
+            r = r + S[i] * (a[i] - b)
+        return r
+
+    def step_one(x, st):
+        fixed = fixed_mask(x, st.grad)
+        g_free = jnp.where(fixed, 0.0, st.grad)
+        d = -two_loop(g_free, st.S, st.Y, st.n_mem)
+        d = jnp.where(fixed, 0.0, d)
+        bad_dir = ~(jnp.dot(g_free, d) < 0) | ~jnp.all(jnp.isfinite(d))
+        d = jnp.where(bad_dir, -g_free, d)
+        no_mem = (st.n_mem == 0) | bad_dir
+        dmax = jnp.max(jnp.abs(d))
+        scale = jnp.where(
+            no_mem,
+            jnp.minimum(1.0, FIRST_STEP_DEX / jnp.where(dmax > 0, dmax, 1.0)),
+            1.0,
+        )
+        alpha_init = st.alpha0 * scale
+
+        def trial(alpha):
+            xt = jnp.clip(x + alpha * d, lo_j, hi_j)
+            ft, gt = vg(xt)
+            armijo = ft <= st.value + ARMIJO_C1 * jnp.dot(st.grad, xt - x)
+            ok = jnp.isfinite(ft) & armijo & (ft <= st.value)
+            return xt, ft, gt, ok
+
+        xt, ft, gt, ok = trial(alpha_init)
+
+        def cond(c):
+            k, _, _, _, _, ok = c
+            return (~ok) & (k < max_ls)
+
+        def body(c):
+            k, alpha, _, _, _, _ = c
+            alpha = 0.5 * alpha
+            xt, ft, gt, ok = trial(alpha)
+            return k + 1, alpha, xt, ft, gt, ok
+
+        k, _, xt, ft, gt, ok = jax.lax.while_loop(
+            cond, body, (jnp.int32(1), alpha_init, xt, ft, gt, ok)
+        )
+        s, y = xt - x, gt - st.grad
+        sy = jnp.dot(s, y)
+        store = ok & (sy > 1e-10 * jnp.sqrt(jnp.dot(s, s) * jnp.dot(y, y)))
+        S = jnp.where(store, jnp.roll(st.S, 1, axis=0).at[0].set(s), st.S)
+        Y = jnp.where(store, jnp.roll(st.Y, 1, axis=0).at[0].set(y), st.Y)
+        n_mem = jnp.where(store, jnp.minimum(st.n_mem + 1, memory), st.n_mem)
+        new = PqnState(
+            value=jnp.where(ok, ft, st.value),
+            grad=jnp.where(ok, gt, st.grad),
+            S=jnp.where(ok, S, 0.0),
+            Y=jnp.where(ok, Y, 0.0),
+            n_mem=jnp.where(ok, n_mem, 0),  # a failure clears the memory
+            alpha0=jnp.where(ok, 1.0, 0.1 * st.alpha0),
+            accepted=ok,
+            n_trials=k,
+        )
+        return jnp.where(ok, xt, x), new
 
     return {
         "init": jax.jit(jax.vmap(init_one)),
         "step": jax.jit(jax.vmap(step_one)),
         "init_shape": jax.vmap(init_one),
     }
-
-
-def make_solver(objective, max_ls):
-    import jaxopt
-
-    return jaxopt.LBFGSB(
-        fun=objective,
-        maxiter=1,  # driven one update at a time from Python
-        tol=0.0,
-        maxls=max_ls,
-        history_size=10,
-        verbose=False,
-        implicit_diff=False,
-    )
 
 
 def run_chunked(fn, idx, chunk, *trees):
@@ -288,35 +401,33 @@ def scatter(tree, idx, rows):
 
 
 def step_rows(pieces, chunk, x, state, idx):
-    """One L-BFGS-B step on rows `idx`, with the no-drop guard.
+    """One step on rows `idx`. A failed line search leaves x where it was (the step itself
+    clears the memory and shrinks the next first trial).
 
-    Returns (x, state, lnl_new over idx, accepted mask over idx, line-search iterations over
-    idx). Rejected rows keep their x, and their state is rebuilt at that x."""
+    Returns (x, state, lnL over idx, accepted mask over idx, line-search evaluations
+    over idx)."""
     x_new, s_new = run_chunked(pieces["step"], idx, chunk, x, state)
     v_old = -np.asarray(state.value)[idx]
     v_new = -np.asarray(s_new.value)
-    ls = (
-        np.asarray(s_new.num_linesearch_iter)
-        - np.asarray(state.num_linesearch_iter)[idx]
-    )
-    ok = np.isfinite(v_new) & (v_new >= v_old)
-    if ok.any():
-        good = idx[ok]
-        x = x.at[good].set(x_new[ok])
-        state = scatter(state, good, jax.tree_util.tree_map(lambda a: a[ok], s_new))
-    if (~ok).any():
-        bad = idx[~ok]
-        state = scatter(state, bad, run_chunked(pieces["init"], bad, chunk, x))
-    return x, state, np.where(ok, v_new, v_old), ok, ls
+    if np.any(v_new < v_old):  # Armijo forbids this: a bug, not a bad surface
+        raise SystemExit("STOP: a step lowered lnL")
+    x = x.at[idx].set(x_new)
+    state = scatter(state, idx, s_new)
+    return x, state, v_new, np.asarray(s_new.accepted), np.asarray(s_new.n_trials)
 
 
 def newly_converged(status, rise, gmax):
-    """Active starts that pass the test: 0 ≤ rise < DLNL_TOL and projected |g| < GTOL.
-
-    A fall in lnL over the window (rise < 0) never passes; NaN fails every comparison.
+    """Starts that pass the test, with projected |g| < GTOL in both cases:
+    - active: 0 ≤ rise < DLNL_TOL over the window (a fall never passes; NaN fails);
+    - stalled: no rise condition. MAX_RESETS line searches in a row found no step that
+      raises lnL, which is stronger evidence of no local ascent than a flat window, and
+      is what happens at an optimum (subset3 under this optimiser: three starts stalled
+      at the old optima with projected |g| ≤ 2e-4).
     """
+    small = gmax < GTOL
     with np.errstate(invalid="ignore"):
-        return (status == ACTIVE) & (rise >= 0) & (rise < DLNL_TOL) & (gmax < GTOL)
+        flat = (rise >= 0) & (rise < DLNL_TOL)
+    return small & (((status == ACTIVE) & flat) | (status == STALLED))
 
 
 def save_ckpt(path, it, x, state, status, resets, hist, evals, wall):
@@ -457,10 +568,11 @@ def main():
     meta = {
         "task": "2.1/2.2",
         "args": vars(args),
-        "optimiser": "jaxopt L-BFGS-B in x (spec §12 draft 2026-12-13)",
+        "optimiser": "projected L-BFGS in x, backtracking Armijo (spec §12 draft 2026-12-13)",
+        "first_step_dex": FIRST_STEP_DEX,
+        "armijo_c1": ARMIJO_C1,
         "device": str(jax.devices()[0]),
         "jax": jax.__version__,
-        "jaxopt": __import__("importlib.metadata").metadata.version("jaxopt"),
         "git_sha": __import__("common").git_sha(),
         "config": str(CONFIG.relative_to(og.REPO_ROOT)),
         "single_psr_dir": str(SINGLE_PSR.relative_to(og.REPO_ROOT)),
@@ -528,9 +640,8 @@ def main():
         resets[idx] = np.where(ok, 0, resets[idx] + 1)
         status[idx[resets[idx] >= MAX_RESETS]] = STALLED
         wall.append(time.perf_counter() - t)
-        # Line-search iterations of the slowest stepped start: each is one value-and-grad
-        # (L-BFGS-B takes the new point's gradient from its line search). A rejected step
-        # also costs one more evaluation, to rebuild the state; not counted here.
+        # Line-search trials of the slowest stepped start: each is one value-and-grad
+        # (the accepted trial's gradient is the next step's), so this is the step's cost.
         evals.append(int(np.max(ls, initial=0)))
         hist.append(lnl_now())
         it += 1
@@ -565,6 +676,8 @@ def main():
             )
         if it % args.ckpt_every == 0:
             save_ckpt(ckpt, it, x, state, status, resets, hist, evals, wall)
+    # Starts that stalled since the last check are classified now (they do not move).
+    status[(status == STALLED) & (np.max(np.abs(pgrad()), axis=1) < GTOL)] = CONVERGED
     save_ckpt(ckpt, it, x, state, status, resets, hist, evals, wall)
 
     v = lnl_now()

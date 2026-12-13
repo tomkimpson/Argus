@@ -92,7 +92,7 @@ def test_probe_starts_are_argus_draws():
         opt.make_starts(NAMES, *opt.read_box(len(NAMES))[:2], 1, 0, seed=3, n_probe=1)
 
 
-# ------------------------------------------------- the L-BFGS-B driver on toy surfaces
+# ------------------------------------------ the projected L-BFGS driver on toy surfaces
 
 
 def _toy(c, scale):
@@ -117,7 +117,7 @@ def _drive(lnl, x0, lo, hi, n_iter=60, chunk=2):
     return np.asarray(x), state, np.array(hist)
 
 
-def test_lbfgsb_leaves_a_bound_when_the_gradient_points_inward():
+def test_leaves_a_bound_when_the_gradient_points_inward():
     # The iteration-1225 trap: a start ON a bound whose optimum is inside the box. Under
     # the earlier logit map dx/du = 0 there and the start could never move.
     lo, hi = np.full(3, -12.0), np.full(3, -4.0)
@@ -128,7 +128,7 @@ def test_lbfgsb_leaves_a_bound_when_the_gradient_points_inward():
     assert np.all(np.diff(hist, axis=0) >= 0)
 
 
-def test_lbfgsb_stops_on_the_bound_and_projects_the_gradient():
+def test_stops_on_the_bound_and_projects_the_gradient():
     lo, hi = np.zeros(2), np.ones(2)
     c = np.array([1.7, 0.3])  # optimum outside the box in the first coordinate
     x, state, _ = _drive(
@@ -141,35 +141,94 @@ def test_lbfgsb_stops_on_the_bound_and_projects_the_gradient():
     assert np.max(np.abs(pg)) < 1e-6
 
 
-def test_a_step_that_lowers_lnl_is_rejected_and_the_state_rebuilt():
-    # A sharp peak and a one-trial line search: the first trial overshoots to the bound,
-    # where lnL is lower than at the start, and the line search cannot shrink the step.
+def test_a_failed_line_search_keeps_the_point_and_each_retry_is_shorter():
+    # lnL is finite only within 1e-9 of the start: every trial fails.
     import jax.numpy as jnp
 
     lo, hi = np.zeros(2), np.ones(2)
-    pieces = opt.solver_pieces(_toy([0.5, 0.5], [1000.0, 1000.0]), lo, hi, max_ls=1)
+    x0 = jnp.asarray([[0.3, 0.6], [0.7, 0.2]])
+    base = _toy([0.9, 0.9], [1.0, 1.0])
+
+    def lnl(x):
+        near = jnp.any(jnp.all(jnp.abs(x - x0) < 1e-9, axis=1))
+        return jnp.where(near, base(x), -jnp.inf)
+
+    pieces = opt.solver_pieces(lnl, lo, hi, max_ls=3)
     idx = np.arange(2)
-    x0 = jnp.asarray(
-        [[0.1, 0.5], [0.5, 0.5]]
-    )  # the second start is already at the peak
-    state = opt.run_chunked(pieces["init"], idx, 2, x0)
+    x = x0
+    state = opt.run_chunked(pieces["init"], idx, 2, x)
     v0 = -np.asarray(state.value)
-    x, state2, v, ok, _ = opt.step_rows(pieces, 2, x0, state, idx)
-    assert not ok[0]  # the overshoot was refused
-    assert np.array_equal(np.asarray(x)[0], np.asarray(x0)[0]) and v[0] == v0[0]
-    assert int(state2.num_updates[0]) == 0  # memory cleared: rebuilt at the old point
-    assert np.all(v >= v0) and np.all(np.isfinite(v))
+    for k in range(1, 4):
+        x, state, v, ok, n = opt.step_rows(pieces, 2, x, state, idx)
+        assert not ok.any() and np.array_equal(np.asarray(x), np.asarray(x0))
+        assert np.array_equal(v, v0) and np.all(n == 3)  # max_ls trials in all
+        assert np.allclose(np.asarray(state.alpha0), 0.1**k)  # retries differ
+        assert np.all(np.asarray(state.n_mem) == 0)
+
+
+def test_one_step_costs_the_slowest_starts_trials_and_no_more():
+    # Under vmap every lane runs until the slowest finishes; nothing else may evaluate.
+    import jax
+    import jax.numpy as jnp
+
+    calls = [0]
+
+    def bump(_):
+        calls[0] += 1
+
+    base = _toy(np.linspace(-11, -5, 6), np.logspace(-2, 2, 6))
+
+    def lnl(x):
+        jax.debug.callback(bump, x[0])
+        return base(x) - 0.3 * jnp.sum(jnp.sin(3 * x))
+
+    lo, hi = np.full(6, -12.0), np.full(6, -4.0)
+    pieces = opt.solver_pieces(lnl, lo, hi, max_ls=10)
+    idx = np.arange(4)
+    x = jnp.asarray(np.random.default_rng(0).uniform(-12, -4, (4, 6)))
+    state = opt.run_chunked(pieces["init"], idx, 4, x)
+    for _ in range(15):
+        calls[0] = 0
+        x, state, _, _, n = opt.step_rows(pieces, 4, x, state, idx)
+        assert calls[0] == 4 * int(n.max())  # debug callbacks fire once per lane
+
+
+def test_checkpoint_round_trip(tmp_path):
+    import jax
+    import jax.numpy as jnp
+
+    lo, hi = np.zeros(3), np.ones(3)
+    pieces = opt.solver_pieces(
+        _toy([0.2, 0.5, 0.9], [1.0, 2.0, 3.0]), lo, hi, max_ls=10
+    )
+    idx = np.arange(2)
+    x = jnp.asarray([[0.9, 0.1, 0.1], [0.5, 0.5, 0.5]])
+    state = opt.run_chunked(pieces["init"], idx, 2, x)
+    for _ in range(3):
+        x, state, v, _, _ = opt.step_rows(pieces, 2, x, state, idx)
+    status, resets = np.array([opt.ACTIVE, opt.STALLED]), np.array([0, 3])
+    path = tmp_path / "checkpoint.npz"
+    opt.save_ckpt(path, 3, x, state, status, resets, [v, v], [2, 3], [0.1, 0.2])
+    template = jax.eval_shape(pieces["init_shape"], x)
+    it, x2, state2, status2, resets2, hist, evals, wall = opt.load_ckpt(path, template)
+    assert it == 3 and np.array_equal(np.asarray(x2), np.asarray(x))
+    for a, b in zip(
+        jax.tree_util.tree_leaves(state), jax.tree_util.tree_leaves(state2)
+    ):
+        assert np.array_equal(np.asarray(a), np.asarray(b))
+    assert status2.tolist() == status.tolist() and resets2.tolist() == [0, 3]
+    assert evals == [2, 3] and wall == [0.1, 0.2] and len(hist) == 2
+    # the resumed run takes the same next step as the uninterrupted one
+    xa, *_ = opt.step_rows(pieces, 2, x, state, idx)
+    xb, *_ = opt.step_rows(pieces, 2, x2, state2, idx)
+    assert np.array_equal(np.asarray(xa), np.asarray(xb))
 
 
 def test_convergence_needs_a_non_negative_small_rise_and_small_gradient():
-    status = np.full(5, opt.ACTIVE)
+    status = np.full(7, opt.ACTIVE)
     status[4] = opt.CONVERGED
-    rise = np.array([5e-4, -571.0, 5e-4, np.nan, 0.0])
-    gmax = np.array([5e-3, 0.0, 5e-2, 0.0, 0.0])
-    assert opt.newly_converged(status, rise, gmax).tolist() == [
-        True,
-        False,
-        False,
-        False,
-        False,
-    ]
+    status[5:] = opt.STALLED  # stalled: the gradient decides, whatever the window did
+    rise = np.array([5e-4, -571.0, 5e-4, np.nan, 0.0, 0.0047, 0.0])
+    gmax = np.array([5e-3, 0.0, 5e-2, 0.0, 0.0, 2e-4, 0.5])
+    got = opt.newly_converged(status, rise, gmax).tolist()
+    assert got == [True, False, False, False, False, True, False]

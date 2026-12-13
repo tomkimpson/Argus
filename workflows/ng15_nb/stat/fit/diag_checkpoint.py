@@ -6,6 +6,8 @@
 Not the task 2.3 deliverable. It reads the optimiser checkpoint of an unfinished fit
 (`outputs/stat/fit/<tag>/checkpoint.npz`), not `optima.json`, so the points are wherever
 each start stood when the job stopped, converged or not. Read-only on the checkpoint.
+Reads both checkpoint formats: the earlier optimiser's (logit u) and the projected
+L-BFGS's (x and status). The projected gradient uses the earlier 1 % edge rule either way.
 
 For every start that is finite at the checkpoint:
 - lnL recomputed at C = I and compared with the fit's last recorded value (≤ 1e-6 nat);
@@ -53,14 +55,20 @@ def main():
     ckpt = opt.OUTPUTS / args.tag / "checkpoint.npz"
     ck_sha = og.sha256(ckpt)
     with np.load(ckpt) as a:
-        it, u, H, failed, done = int(a["it"]), a["u"], a["hist"], a["failed"], a["done"]
+        it, H = int(a["it"]), a["hist"]
+        if "x" in a.files:  # projected L-BFGS checkpoint (optimiser amended 2026-12-13)
+            x_ck, u = a["x"], None
+            failed, done = a["status"] == opt.FAILED, a["status"] == opt.CONVERGED
+        else:  # the earlier optimiser's logit coordinates
+            x_ck, u = None, a["u"]
+            failed, done = a["failed"], a["done"]
     labels = json.loads((opt.RESULTS / args.tag / "starts.json").read_text())["labels"]
 
     kf = og.build_filter()
     names = kf.names
     n = kf.Npsr
     lo, hi, w = opt.read_box(n)
-    x = np.asarray(opt.u_to_x(jnp.asarray(u), lo, hi))
+    x = x_ck if u is None else np.asarray(opt.u_to_x(jnp.asarray(u), lo, hi))
     sel = np.where(~failed)[0]
     P = np.array([np.asarray(opt.x_to_p(jnp.asarray(x[i]), w)) for i in sel])
 
@@ -107,8 +115,11 @@ def main():
     for k, i in enumerate(sel):
         xi, gx = x[i], GX[k]
         pg = opt.projected_gradient(gx[None], xi[None], lo, hi)[0]
-        sig_u = 1.0 / (1.0 + np.exp(-u[i]))
-        dxdu = width * sig_u * (1.0 - sig_u)
+        if u is None:  # the optimiser works in x: no logit factor
+            dxdu = np.ones_like(width)
+        else:
+            sig_u = 1.0 / (1.0 + np.exp(-u[i]))
+            dxdu = width * sig_u * (1.0 - sig_u)
         frac = np.minimum(xi - lo, hi - xi) / width
         order = np.argsort(-np.abs(pg))[:TOP]
         sig = opr.significance(G[k], hd, orfs)
