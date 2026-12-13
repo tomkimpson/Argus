@@ -146,9 +146,7 @@ def main():
                 "n_eig_negative": int((ev < 0).sum()),
                 "eigs_smallest_10": ev[:10].tolist(),
                 "grad_weight_on_eigvecs_smallest_10": coef[:10].tolist(),
-                "newton_pred_gain_nat": (
-                    float(0.5 * gfree @ step) if pd else None
-                ),
+                "newton_pred_gain_nat": (float(0.5 * gfree @ step) if pd else None),
                 "newton_step_max_dex": float(np.abs(step).max()) if pd else None,
                 "newton_step_top": (
                     {
@@ -170,7 +168,9 @@ def main():
             print(f"== Hessian {lab}: " + json.dumps(entry))
             np.save(opt.OUTPUTS / args.tag / f"hessian_{lab}.npy", H)
 
-    (opt.RESULTS / args.tag / "line_scan.json").write_text(json.dumps(rec, indent=2) + "\n")
+    (opt.RESULTS / args.tag / "line_scan.json").write_text(
+        json.dumps(rec, indent=2) + "\n"
+    )
 
 
 if __name__ == "__main__":
