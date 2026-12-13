@@ -456,10 +456,14 @@ converged. See §12.)_
 are evaluated.
 **PR:** _not started_
 
-- [ ] 3.1 Headline: S̄(Γ_HD) from the pooled-mean G of the 400 draws against ≥ 5000
+- [x] 3.1 Headline: S̄(Γ_HD) from the pooled-mean G of the 400 draws against ≥ 5000
       scrambles, one-sided p with binomial uncertainty → F1, T1 — verify by rescoring Ḡ with a second,
       independently seeded ensemble and the two p-values agreeing within their
       uncertainties.
+      _(done: S̄ = 22.068; ensemble 1 (seed 20261120) reproduces Phase 1 exactly, p = 2.0e-4
+      ± 2.0e-4 (floor), null mean −0.040, sd 3.178, z = 6.96; ensemble 2 (seed 20261214,
+      max match 0.17 rule) p = 2.0e-4 ± 2.0e-4 (floor), null mean 0.022, sd 3.157,
+      z = 6.98; |Δp| = 0; null KS p = 0.51; `results/stat/null/headline.json`)_
 - [ ] 3.2 Simulator for the compressed layout at a given θ (amended 2026-12-14: was "at θ̂"),
       redrawing the remainder accumulators as well as the scalars (see §9) → F3 — verify,
       at each of 3 probe draws, by (i) the mean parameter gradient of lnL at that θ over 50
@@ -471,8 +475,12 @@ are evaluated.
       (amended 2026-12-14) → F3 — verify by V3.
 - [ ] 3.4 200 simulations with HD correlations, each at a seeded random probe draw and that
       draw's amplitude, scored as in 3.3 (amended 2026-12-14) → F3 — verify by V4.
-- [ ] 3.5 Pair scores binned by angular separation → F5 — verify by the binned values
+- [x] 3.5 Pair scores binned by angular separation → F5 — verify by the binned values
       summing back to S to 1e-10.
+      _(done: 2211 pairs of the symmetrised Ḡ in 15 equal-count bins sum to S̄ within
+      3.6e-15; reported only: binned mean pair score has HD's sign in 11 of 15 bins, the
+      four misses within 0.71 se of zero; `results/stat/null/pair_scores.json`, draft
+      `F5_draft.png`)_
 - [ ] 3.6 Evaluate K3 and K4 → §4 text — verify by a dated results note quoting every
       number with its source file.
 

@@ -1,0 +1,16 @@
+{
+  "spec": "spec/detection-statistic.md task 3.1 (second ensemble)",
+  "generator": "workflows/ng15_sgwb_demo/scripts/sky_scrambles.py::generate_scrambles",
+  "true_orf": "union.hd_matrix over the 67 ingest caches (manifest order)",
+  "path": "/fred/oz022/tkimpson/Argus/.claude/worktrees/phase-3-null-calibration/workflows/ng15_nb/data/scrambles/ng15nb_stat_null2_ens5000_seed20261214.npz",
+  "sha256": "e4dc36e05178524c516fb3260745ab6a6f8fc84520a3a8da54ab763d555b5292",
+  "seed": 20261214,
+  "n_scrambles": 5000,
+  "match_threshold": 0.17,
+  "match_max": 0.11444951939983858,
+  "match_mean": 0.016988885641688437,
+  "n_attempts": 5000,
+  "acceptance_rate": 1.0,
+  "wall_s": 2.183022342971526,
+  "first_10_regenerated_bit_identical": true
+}
