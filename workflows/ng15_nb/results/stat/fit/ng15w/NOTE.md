@@ -12,8 +12,7 @@ for the user's confirmation.
 | 23145831 | `line_scan.py --tag ng15w --labels box12,single4,single3 --hessian single3,single4` | 12.9 min | 0.22 |
 | 23147371 | `fit_G.py --tag ng15w` | 1.6 min | 0.03 |
 
-`readout.json` is `fit_readout.py --tag ng15w` on CPU. With subset3_pqn (0.12 A100-h) the
-night used ≈ 1.2 of the 25 A100-h cap.
+`readout.json` is `fit_readout.py --tag ng15w` on CPU. See the end of this note for the night's total.
 
 ## Pilot (`optima.json`, `history.npz`)
 
@@ -43,11 +42,15 @@ night used ≈ 1.2 of the 25 A100-h cap.
   |g_free| of 0.24 nat/dex sits on stiff directions (eigenvalues up to 1.2e3), where it is
   worth almost nothing. GTOL = 1e-2 nat/dex in x is not a meaningful convergence target
   on this likelihood.
-- **single3, the common-process-off start, is in a real basin.** Its Newton gain on the
-  positive subspace is 0.10 nat. Its three negative-curvature directions (eigenvalues
-  −0.12, −0.034, −0.014) are each one pulsar's white-like σp/γp ridge (J0645+5158,
-  J1455−3330, J1745+1017), pinned against the γp ceiling, with zero weight on the pivot or
-  γa. Nothing local moves it toward the common process.
+- **single3, the common-process-off start, has no local route toward the common
+  process.** Its free gradient is 1.36 nat/dex. The quadratic model on the
+  positive-curvature subspace offers 0.10 nat, not the 1.17 that separates it from
+  single4. Its three clearly negative curvature directions (eigenvalues −0.12, −0.034,
+  −0.014) each lie in one pulsar's (σp, γp): J0645+5158 at the γp ceiling (−4.00),
+  J1455−3330 at γp −9.06 and J1745+1017 at −4.44. None carries weight on the pivot or γa.
+  36 more eigenvalues are negative but small (≲ 7e-3). This is local evidence only: a
+  Hessian cannot show whether a barrier separates single3 from the common-process-on
+  region.
 
 ## Exit rule (`readout.json`, `exit_rule_2026_12_13`)
 
@@ -61,13 +64,42 @@ The best live lnL is 7786952.020 (single4). Five starts lie within 3 nat:
 | probe_c2d98 | 2.14 | 5.75 | 2e-4 |
 | single6 | 2.17 | 4.35 | 1.2e-3 |
 
-z spans 2.49 across them. **The rule fires** on clause 1 (0 of 32 converged under GTOL)
-and clause 2 (single3 unconverged and within 3 nat). In substance it is clause 3: the
-Hessian shows single3 is a genuine optimum ≈ 1.1 nat below the best, so further iterations
-would not remove it, and its z differs from the best's by 1.8.
+z spans 2.49 across them, and 1.40 without single3 (single6 4.35 against probe_c2d98
+5.75). So the spread is no longer only the common-process-off point. On the pilot's state
+**the rule fires**, on clause 1 (0 of 32 converged under GTOL, which the noise floor makes
+unreachable) and clause 2 (single3 unconverged and 1.17 nat from the best).
 
-**Unattended decision:** the 24 h long link was not submitted. It could not change the
-verdict, and the remaining ≈ 24 A100-h of the cap is unspent. K2 says the pivot to the
-draw-averaged statistic (option (a)) is made with the user, so (a) has not been started.
+Two caveats. The rule was evaluated early, at 0.8 of the 25 A100-h, not at the cap. And
+clause 2's reference was changed after the first readout, from the best converged start
+(there was none) to the best live start (`fit_readout.py`, commit 42eec15).
+
+**single6 was still climbing** at the pilot's end: +2.5 nat over 15 iterations, +0.23 on
+the last, 2.17 nat below single4. Had it overtaken single4 by more than ≈ 1.8 nat,
+single3 would have left the 3-nat set. **Unattended decision:** a bounded resume of
+`ng15w` (job 23148251, 2.55 h, identical arguments) to settle this, then `fit_G.py` again
+(job 23171956; the same 1.5e-3 nat recompute mismatch) and the readout. The full 24 h
+link was not submitted.
+
+## After the resume (iteration 61; the files here are this state)
+
+| start | status | ΔlnL | z | p |
+|---|---|---|---|---|
+| single4 | max_iter | 0 | 5.06 | 4e-4 |
+| probe_c1d27 | max_iter | 0.61 | 5.43 | 2e-4 |
+| single3 (common process off) | max_iter | 1.13 | 3.25 | 6.6e-3 |
+| single6 | max_iter | 1.82 | 4.36 | 1.2e-3 |
+| probe_c2d98 | max_iter | 2.14 | 5.75 | 2e-4 |
+
+- single6 flattened out at +0.04 nat over the last 25 iterations, and the best rose
+  0.003 nat. The 3-nat set is the same five starts. z spans 2.50, and 1.40 without
+  single3.
+- 4 of 32 converged: box1, box2, box4 and box9, all 400–670 nat below the best. K2's
+  converged-only plausible set is box4 alone, which says nothing about θ̂.
+- 192 s per iteration, 8.8 trials per iteration.
+- **The exit rule fires** on clauses 1 and 2, as on the pilot's state.
+- GPU for the night: ≈ 3.8 A100-h (subset3_pqn 0.12, pilot 0.79, line scan 0.22, resume
+  2.55, two fit_G runs 0.08). ≈ 21 A100-h of the cap is unspent. K2 says the pivot to
+the draw-averaged statistic (option (a)) is made with the user, so (a) has not been
+started.
 Open for the user: K2/(a), and whether GTOL should be replaced by a Newton-decrement test
 (it changes what "converged" means in K2).
