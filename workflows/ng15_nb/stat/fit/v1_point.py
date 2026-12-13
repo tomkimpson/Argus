@@ -65,7 +65,9 @@ def main():
     if missing:
         raise SystemExit(f"not in the G archive: {missing}")
 
-    scr = json.loads((og.WF / "results/stat/opening/scrambles_summary.json").read_text())
+    scr = json.loads(
+        (og.WF / "results/stat/opening/scrambles_summary.json").read_text()
+    )
     if og.sha256(scr["path"]) != scr["sha256"]:
         raise SystemExit(f"hash mismatch: {scr['path']}")
     with np.load(scr["path"]) as a:
@@ -73,7 +75,9 @@ def main():
 
     kf = og.build_filter()
     fns = og.make_fns(kf)
-    templates = [("hd", hd)] + [(f"scramble_{k}", orfs[k]) for k in range(args.n_scrambles)]
+    templates = [("hd", hd)] + [
+        (f"scramble_{k}", orfs[k]) for k in range(args.n_scrambles)
+    ]
 
     rows, ok_all = [], True
     for lab in want:
@@ -125,7 +129,9 @@ def main():
 
     out = {
         "spec": "spec/detection-statistic.md V1, repeated at checkpoint points (Phase 2)",
-        "diag": str((opt.RESULTS / args.diag_tag / "diag.json").relative_to(og.REPO_ROOT)),
+        "diag": str(
+            (opt.RESULTS / args.diag_tag / "diag.json").relative_to(og.REPO_ROOT)
+        ),
         "G_archive": g_rec,
         "scrambles": {k: scr[k] for k in ("path", "sha256", "seed", "n_scrambles")},
         "rtol": RTOL,
