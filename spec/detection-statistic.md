@@ -71,20 +71,24 @@ Inherited from the parent, plus what has happened since Phase 4:
   γa [−11, −7.0], fixed white noise in the compression). Nothing in the likelihood changes.
 - **The statistic.** With θ the 136 noise and common-process parameters and Γ the ORF,
   S(θ; Γ) = ∂lnL/∂ε at ε = 0 along C(ε) = (1 − ε) I + ε Γ, which equals
-  Σᵢⱼ Gᵢⱼ(θ) (Γ − I)ᵢⱼ. The observed value is S(θ̂; Γ_HD), with θ̂ the best-fit point under
-  the uncorrelated model (ε = 0).
-- **The null.** S(θ̂; Γ_k) for ≥ 5000 sky-scrambled ORFs Γ_k, each with match
+  Σᵢⱼ Gᵢⱼ(θ) (Γ − I)ᵢⱼ. The observed value is S̄(Γ_HD) = Σᵢⱼ Ḡᵢⱼ (Γ − I)ᵢⱼ, with Ḡ the
+  mean of G(θ) over the 400 v3 probe draws, which equals the mean of S(θ; Γ_HD) over the
+  draws. The draws are unconverged, so S̄ is a draw average, not a posterior average.
+  _(amended 2026-12-14: was S(θ̂; Γ_HD) at a best-fit point θ̂; K2 fired, §12)_
+- **The null.** S̄(Γ_k) for ≥ 5000 sky-scrambled ORFs Γ_k, each with match
   |M̄| < 0.17 against Γ_HD (the parent's D6 rule). The one-sided p is the fraction of
   scrambles with S ≥ the observed value, counted as (n + 1)/(N + 1), with its binomial
   uncertainty.
 
 **Assumptions and approximations.**
-- **B1. A fixed noise point stands in for the noise posterior.** It holds if S varies
+- **B1. A fixed set of noise settings (the 400 draws) stands in for the noise posterior.**
+  _(amended 2026-12-14: was "a fixed noise point")_ It holds if S varies
   little, relative to the null's width, across the noise settings the data allow. Tested in
   Phases 1 and 2 (K1, K2). It breaks if the on/off red-noise states of a few pulsars move
   the statistic by more than the null's width.
 - **B2. Sky scrambles give a calibrated null when the noise is fitted to the same data.**
-  Tested on simulated data in Phase 3 (V3, K3). NANOGrav makes the same assumption for
+  Tested on simulated data in Phase 3 (V3, K3). V3 scores simulations at the real-data
+  draws without refitting, so it does not test the refit; the paper says so. _(amended 2026-12-14)_ NANOGrav makes the same assumption for
   their optimal statistic.
 - **B3. The slope at ε = 0 is the detection statistic, not the evidence.** It ranks
   geometries by d lnZ/dε at CURN. A percentile here is not an lnB percentile.
@@ -101,15 +105,15 @@ Inherited from the parent, plus what has happened since Phase 4:
 - **V2. The value path is unchanged.** lnL from the statistic code at ε = 0 equals
   `SparseArrayFilter.get_likelihood` at the same θ to ≤ 1e-8 nats, and the parent's C2
   goldens (63618.93, 59454.72) still pass after any library change.
-- **V3. The null is calibrated.** On ≥ 200 data sets simulated from Argus's own model at θ̂
-  with **no** cross-correlation, the scramble p-values are uniform: the false-alarm rate at
-  nominal 5 % lies in [2 %, 9 %], and a KS test against uniform gives p > 0.01.
-  - > ⚠️ DRAFT — revise: the 200 simulations are scored at the true noise. Refitting the
-    > noise per simulation is what the real analysis does; 20 refitted simulations measure
-    > how much that moves the p-values. Whether 20 is enough is the user's call once the
-    > refit cost is measured in Phase 2.
-- **V4. The statistic has power.** On ≥ 200 simulated data sets with HD correlations at
-  θ̂'s amplitude, the median p is reported, and it is ≤ 0.05. If it is not, a real-data
+- **V3. The null is calibrated.** On ≥ 200 data sets, each simulated from Argus's own model
+  at a seeded random v3 probe draw with the common process **uncorrelated** across pulsars
+  (CURN), and each scored with Ḡ over the same 400 real-data draws, the scramble p-values
+  are uniform: the false-alarm rate at nominal 5 % lies in [2 %, 9 %], and a KS test against
+  uniform gives p > 0.01. The noise is not refitted per simulation (user decision,
+  2026-12-14: a refit would mean rerunning the 4.7-day probe). _(amended 2026-12-14)_
+- **V4. The statistic has power.** On ≥ 200 simulated data sets, each at a seeded random
+  probe draw with HD correlations at that draw's common-process amplitude and scored as in
+  V3, _(amended 2026-12-14)_ the median p is reported, and it is ≤ 0.05. If it is not, a real-data
   non-detection would be uninformative and the paper says so.
 - **V5. Agreement with the reference (reported, loosely gated).** The mean of S(θ; Γ_HD)
   over the 400 Argus draws is compared with the Discovery OU-14 v3 ε = 0 integrand mean.
@@ -136,7 +140,7 @@ naturally.
 
 **D2. Headline noise treatment: a best-fit point from a multi-start optimiser, with the
 spread shown.** (User decision, 2026-11-19.)
-- θ̂ maximises lnL at ε = 0 inside the v3 box, from 32 starts run in lockstep on one A100:
+- θ̂ maximised lnL at ε = 0 inside the v3 box, from 32 starts run in lockstep on one A100:
   16 uniform in the box, 8 from Argus's single-pulsar posteriors, 8 from the 400 v3 probe
   draws. The surface is multimodal (which component owns each pulsar's red signal), so θ̂
   is the best of the basins found, not a certified global maximum; the guard is that it
@@ -201,8 +205,10 @@ Inputs, environments, seeds, provenance and pinning are the parent's (§5). Addi
     step; 500–1000 steps ≈ 20–40 h on one A100. Budget 45 A100-h (was 30; amended
     2026-12-01), now ≈ 103 A100-h: ≈ 78 spent by the first run plus a 25 A100-h capped
     rerun (amended 2026-12-13).
-  - Phase 3: ~400 simulated G evaluations plus 20 refits. Budget 50 A100-h.
-  - Phase 4: an 11-point profile, each a warm-started re-optimisation. Budget 40 A100-h.
+  - Phase 3: 400 simulations × G at all 400 draws (0.56 s per draw batched, measured in
+    Phase 1) ≈ 25 A100-h, no refits. Budget 50 A100-h. _(amended 2026-12-14)_
+  - Phase 4: no profile; task 4.4's ≈ 2000 Discovery-draw evaluations ≈ 1 A100-h. Budget
+    5 A100-h, was 40. _(amended 2026-12-14)_
   - Phase S: 100 A100-h (fixed).
   - Total ≈ 245 A100-h (230 confirmed 2026-11-26; +15 for Phase 2 on 2026-12-01). The parent's 1000 A100-h budget predates the three probes, whose
     spend has not been totalled here. The user confirms the new total before Phase 2.
@@ -234,19 +240,19 @@ model, independently of any Fourier-basis pipeline.
 
 | ID | Shows | Caption claim it must support | Where | Produced in |
 |----|-------|-------------------------------|-------|-------------|
-| F1 | Scramble-null histogram of S at θ̂, observed value marked | The true sky geometry beats all but a fraction p ≤ 5 × 10⁻³ of ≥ 5000 scrambles | main §4 | Phase 3 |
+| F1 | Scramble-null histogram of the draw-averaged S̄, observed value marked _(amended 2026-12-14)_ | The true sky geometry beats all but a fraction p ≤ 5 × 10⁻³ of ≥ 5000 scrambles | main §4 | Phase 3 |
 | F2 | S and p at each optimum and across the 400 Argus draws | The detection does not depend on the noise point: across the plausible optima and the four chain means the statistic stays within K1/K2's stability bound (a span of at most 1 in z = (S − null mean)/null sd), with the per-draw spread shown as a band | main §4 | Phases 1, 2 |
-| F3 | Scramble p-values on simulated data, without and with HD correlations | With no correlations the p-values are uniform (false-alarm rate 2–9 % at nominal 5 %); with HD at the fitted amplitude the median p is ≤ 0.05 | main §3 | Phase 3 |
-| F4 | S at θ̂ recomputed on the data truncated to increasing time spans | The statistic grows with the data span as a real background should | main §4 | Phase 5 |
-| T1 | p (Argus at θ̂, with range), NANOGrav's optimal-statistic and Bayes-factor p; common amplitude from Argus (profile), Discovery-OU and published; Discovery-OU and published lnB as reference rows | Argus's amplitude interval overlaps the published one, and its significance is of the same order as NANOGrav's scramble p = 1.6 × 10⁻³ | main §5 | Phases 3, 4 |
+| F3 | Scramble p-values on simulated data, without and with HD correlations | With no correlations the p-values are uniform (false-alarm rate 2–9 % at nominal 5 %); with HD at each draw's amplitude the median p is ≤ 0.05 _(amended 2026-12-14)_ | main §3 | Phase 3 |
+| F4 | The draw-averaged S̄ _(amended 2026-12-14)_ recomputed on the data truncated to increasing time spans | The statistic grows with the data span as a real background should | main §4 | Phase 5 |
+| T1 | p (Argus draw-averaged, with the near-best optimiser end points as a range), NANOGrav's optimal-statistic and Bayes-factor p; common amplitude from Argus (5/50/95 % over the 400 draws, not a posterior) _(amended 2026-12-14)_, Discovery-OU and published; Discovery-OU and published lnB as reference rows | Argus's draw range of the amplitude overlaps the published interval _(amended 2026-12-14)_, and its significance is of the same order as NANOGrav's scramble p = 1.6 × 10⁻³ | main §5 | Phases 3, 4 |
 | F5 | Pair scores Gᵢⱼ binned by angular separation, with the HD curve | The pairs that drive S follow the Hellings–Downs pattern in sign | appendix A | Phase 3 |
 | F6 | lnL(Argus) − lnL(Discovery-OU) on Discovery draws | The two likelihoods differ by a spread of X nats, tracked by Y (diagnostic only) | appendix B | Phase 4 |
 | N1, N2, F4-parent | Compression accuracy, kernel systematic, per-pulsar PSD scatter (parent §6) | As in the parent | appendix C | done (parent Phases 1–3) |
 | N3 | Cost per gradient before and after each speed lever | A full time-domain posterior costs Z A100-h per rung; lever W gives a factor V | appendix D, cited in §6 | Phase S |
 
 > ⚠️ DRAFT — revise: F4 is the "online" figure and is the least certain. The diffuse
-> timing-model term is fitted to the whole span, so a truncated-span rerun (noise held at
-> θ̂ or refitted) is the honest construction, not a running sum. Whether it is main text,
+> timing-model term is fitted to the whole span, so a truncated-span rerun (noise held
+> at the draws or refitted; amended 2026-12-14) is the honest construction, not a running sum. Whether it is main text,
 > and whether the noise is refitted per span, is decided when Phase 5 is reached. F5's
 > caption claim has no number yet.
 
@@ -290,9 +296,10 @@ Plus:
   draw-averaged statistic (D2's alternative) and say in the paper that it is not a posterior
   average. _(Fired 2026-12-14 and the switch was made with the user; see §12.)_
 - **K3 (Phase 3). The null is not calibrated.** V3 fails. The scramble p then means
-  nothing at fixed noise. Stop; the fallback is a null built from simulations at θ̂, which
+  nothing at fixed noise. Stop; the fallback is a null built from the V3 simulations at the
+  draws (amended 2026-12-14), which
   the user must approve because it makes the significance model-dependent.
-- **K4 (Phase 3). The claim is not reached.** The headline p at θ̂ is > 5 × 10⁻³. Report the
+- **K4 (Phase 3). The claim is not reached.** The headline p (draw-averaged, amended 2026-12-14) is > 5 × 10⁻³. Report the
   achieved p honestly and return to the user. V4's measured power says whether the shortfall
   is the method or the data.
 - **K5 (Phase S). The time box.** The track closes at 3 weeks or 100 A100-h, whichever
@@ -318,14 +325,10 @@ Plus:
   data and V3 would mean nothing. The simulator must redraw the remainder's b₀ and c₀ from
   the same model (A₀ depends on the design only), or simulate raw TOAs and recompress.
   Decided in task 3.2 before any simulated statistic is computed.]
-- [NEEDS CLARIFICATION (added 2026-12-14): what replaces θ̂ now that the headline is the
-  draw-averaged statistic. V3 and tasks 3.2 and 3.4 simulate at θ̂; K3's fallback, K4, F1,
-  F4, T1, B2 and task 4.2 (warm start, lnL(θ̂) check) also name it. One simulation per
-  probe draw is not affordable, because the probe took 4.7 days. Decided with the user
-  before any Phase 3 work starts.]
-- [NEEDS CLARIFICATION: how the amplitude interval is defined at fixed noise. Draft: a
-  profile likelihood in the pivot log-PSD with the other 135 parameters re-optimised.
-  Decided at the start of Phase 4.]
+- ~~What replaces θ̂ downstream~~ — resolved 2026-12-14 (§12): simulations at random
+  draws scored with Ḡ, no refits.
+- ~~How the amplitude interval is defined at fixed noise~~ — resolved 2026-12-14 (§12):
+  5/50/95 % of the pivot amplitude over the 400 draws, no profile.
 
 ## 10. Risks
 
@@ -333,7 +336,7 @@ Plus:
 |---|---|
 | S swings with the on/off state of a few pulsars (B1) | Per-chain p-values in Phase 1 differ by more than 10× (K1); S correlates draw by draw with J1713+0747's or J0645+5158's σp |
 | The optimiser returns many inequivalent optima on flat plateaus (B4) | lnL spread among converged starts > 3 nats, or θ̂ on several box edges |
-| A maximum-likelihood noise point overfits and inflates or deflates S relative to a posterior average | S at θ̂ lies outside the 5–95 % range of S over the 400 draws |
+| A maximum-likelihood noise point overfits and inflates or deflates S relative to a posterior average | S at θ̂ lies outside the 5–95 % range of S over the 400 draws (it did, 2026-12-14; the headline is now the draw average, §12) |
 | The scramble null is too narrow at fixed noise (B2) | False-alarm rate above 9 % in V3 |
 | Simulations from the OU model are kinder than real data | V3 passes but the real-data scramble histogram is visibly non-Gaussian or skewed where the simulated ones are not |
 | The ORF gradient costs far more than a parameter gradient | Task 1.1's first timing exceeds 30 s per draw |
@@ -445,18 +448,21 @@ converged. See §12.)_
 are evaluated.
 **PR:** _not started_
 
-- [ ] 3.1 Headline: S(θ̂; Γ_HD) against ≥ 5000 scrambles, one-sided p with binomial
-      uncertainty → F1, T1 — verify by rescoring from the saved G with a second,
+- [ ] 3.1 Headline: S̄(Γ_HD) from the pooled-mean G of the 400 draws against ≥ 5000
+      scrambles, one-sided p with binomial uncertainty → F1, T1 — verify by rescoring Ḡ with a second,
       independently seeded ensemble and the two p-values agreeing within their
       uncertainties.
-- [ ] 3.2 Simulator for the compressed layout at θ̂, redrawing the remainder accumulators
-      as well as the scalars (see §9) → F3 — verify by (i) the mean parameter gradient of
-      lnL at θ̂ over 50 simulated data sets being zero within 3 Monte Carlo standard errors
+- [ ] 3.2 Simulator for the compressed layout at a given θ (amended 2026-12-14: was "at θ̂"),
+      redrawing the remainder accumulators as well as the scalars (see §9) → F3 — verify,
+      at each of 3 probe draws, by (i) the mean parameter gradient of lnL at that θ over 50
+      simulated data sets being zero within 3 Monte Carlo standard errors
       in every parameter, (ii) the normalised innovations having variance 1 within 2 %, and
       (iii) no real-data array being read on the simulated path.
-- [ ] 3.3 200 simulations without cross-correlation, scored at the true noise; 20 of them
-      also with the noise refitted → F3 — verify by V3.
-- [ ] 3.4 200 simulations with HD correlations at θ̂'s amplitude → F3 — verify by V4.
+- [ ] 3.3 200 CURN simulations (no cross-correlation), each at a seeded random probe draw
+      and scored with Ḡ over the 400 draws (G at every draw saved per simulation); no refits
+      (amended 2026-12-14) → F3 — verify by V3.
+- [ ] 3.4 200 simulations with HD correlations, each at a seeded random probe draw and that
+      draw's amplitude, scored as in 3.3 (amended 2026-12-14) → F3 — verify by V4.
 - [ ] 3.5 Pair scores binned by angular separation → F5 — verify by the binned values
       summing back to S to 1e-10.
 - [ ] 3.6 Evaluate K3 and K4 → §4 text — verify by a dated results note quoting every
@@ -472,10 +478,12 @@ are evaluated.
 value in one convention, and the overlap is stated.
 **PR:** _not started_
 
-- [ ] 4.1 Decide the interval definition (§9) and record it in §12 → T1 — verify by the
-      user's approval of the entry.
-- [ ] 4.2 Profile in the pivot log-PSD over ≥ 11 points, warm-started from θ̂ → T1 —
-      verify by the profile's maximum reproducing lnL(θ̂) to ≤ 0.1 nat.
+- [x] 4.1 Decide the interval definition (§9) and record it in §12 → T1 — verify by the
+      user's approval of the entry. _(done 2026-12-14: draw quantiles, §12)_
+- [ ] 4.2 The pivot amplitude's 5/50/95 % over the 400 v3 probe draws, per chain and
+      pooled, labelled as unconverged draws, not a posterior (amended 2026-12-14: was an
+      11-point profile from θ̂) → T1 — verify by recomputing the quantiles straight from the
+      `.nc` with the h5py loaders in `array/probe3_criteria.py` and matching to 1e-12.
 - [ ] 4.3 Put Argus, Discovery-OU and the published amplitude in one convention (the
       library pivot is two-sided: add log10 2 for one-sided) → T1 — verify by the
       conversion reproducing the parent's N2 numbers.
@@ -519,7 +527,7 @@ until merged.
 
 ### Phase 5 — The statistic against data span
 
-To be specified when reached (F4): S at θ̂ on the data truncated to increasing spans. Open
+To be specified when reached (F4): the draw-averaged S̄ (amended 2026-12-14) on the data truncated to increasing spans. Open
 points are in the §6 draft flag.
 
 ### Phase 6 — Write-up
@@ -527,6 +535,24 @@ points are in the §6 draft flag.
 To be specified when reached. The introduction and abstract come last.
 
 ## 12. Amendment log
+
+### 2026-12-14 (b) — Phases 3–4 re-anchored on the draw average
+
+**Trigger:** the switch to the draw-averaged statistic (entry below) left Phases 3–4
+naming a single fitted point θ̂ that no longer exists.
+**Change (user decisions, 2026-12-14):**
+- V3/V4 simulations: each data set is drawn at a seeded random v3 probe draw (CURN for V3;
+  HD at that draw's amplitude for V4), and scored with Ḡ over the same 400 real-data draws,
+  as the headline is. About 3.7 min per simulation on one A100, ≈ 25 A100-h for 400.
+- No refits per simulation; the 20-refit check is dropped, and the paper says the noise is
+  not refitted (B2).
+- Amplitude (T1): the pivot amplitude's 5/50/95 % over the 400 draws, labelled as
+  unconverged draws, not a posterior. No profile likelihood; 4.1 is done and 4.2 rewritten.
+  T1's caption claim now reads "draw range overlaps the published interval".
+- Phase 2 merges through a PR first; Phases 3 and 4 then run in parallel.
+Phase 4's budget falls from 40 to 5 A100-h; the total falls by 35.
+**Sections touched:** §3 (statistic, null, B1, B2, V3, V4), §5, §6 (F1, F3, F4, T1), §8 (K3,
+K4), §9, §10, §11 (Phase 3, Phase 4, Phase 5), §12
 
 ### 2026-12-14 — K2 fired; the headline becomes the draw-averaged statistic
 
