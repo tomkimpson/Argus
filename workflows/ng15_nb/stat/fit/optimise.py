@@ -1,9 +1,11 @@
 #!/usr/bin/env python
 """Multi-start maximum likelihood at ε = 0 over the v3 box (detection-statistic spec, Phase 2).
 
-    python workflows/ng15_nb/stat/fit/optimise.py --tag subset3 \
+    python workflows/ng15_nb/stat/fit/optimise.py --tag subset3b \
         --names B1855+09,J0030+0451,J0613-0200 --n-box 4 --n-single 4 --n-probe 0  # 2.1
-    python workflows/ng15_nb/stat/fit/optimise.py --tag ng15   # 2.2: 16 box, 8 single, 8 probe
+    python workflows/ng15_nb/stat/fit/optimise.py --tag ng15b  # 2.2: 16 box, 8 single, 8 probe
+    python workflows/ng15_nb/stat/fit/optimise.py --tag ng15w --warm-from ng15  # from a
+        # checkpoint of the earlier (sigmoid) optimiser, same starts and labels
 
 θ̂ maximises lnL under the UNCORRELATED model: the sparse filter with the ORF set to the
 identity (C = I), constant included (`orf_gradient.make_fns(kf)["lnl_at"](I, p)`). The
@@ -12,22 +14,29 @@ filter's own `inp["orf"]` is Hellings–Downs and is not used here.
 The objective is lnL alone: no prior, no Jacobian (spec D2). The box is the frozen v3
 config's (`configs/frozen/ng15_nb_v3.ini`), applied in the coordinates the sampler used:
 x = (log10 pivot PSD, log10 γa, log10 σp[N], log10 γp[N]), with log10 h_a derived by the
-ridge inversion of `argus.parameter_sampling` (`x_to_p`). The optimiser works on
-u = logit((x − lo)/(hi − lo)), so every iterate is inside the box and an optimum on a box
-edge is approached as u → ±∞.
+ridge inversion of `argus.parameter_sampling` (`x_to_p`).
 
-Optimiser (spec §9, fixed here before the run): optax L-BFGS (memory 10) with the zoom
-line search capped at `--max-ls` steps, vmapped over the starts and driven one jitted step
-at a time from Python, so the run checkpoints and counts likelihood evaluations. Converged
-starts are frozen (their iterate no longer moves), though under vmap they still cost
-compute.
+Optimiser (amended, spec §12 draft 2026-12-13; it replaces optax L-BFGS on
+u = logit((x − lo)/(hi − lo)), which the iteration-1225 diagnostic showed trapping starts
+at a bound: dx/du → 0 there, so a parameter whose gradient points back into the box could
+not move, `results/stat/fit/ng15_diag_it1225/`): jaxopt L-BFGS-B (memory 10, zoom line
+search capped at `--max-ls` steps) directly in x with the box as bounds. Iterates are
+projected onto the box, an optimum on an edge sits exactly on it, and a start on a bound
+leaves it when the gradient points inward. Vmapped over a chunk of starts and driven one
+jitted step at a time from Python, so the run checkpoints and counts evaluations.
 
-Convergence test (fixed before the run, checked every `CHECK` iterations):
-  (a) lnL rose by less than `DLNL_TOL` nat over the last `WINDOW` iterations, and
-  (b) the projected gradient in box coordinates, max |∂lnL/∂x| over the parameters,
-      is below `GTOL` nat per dex. A component is projected out when its parameter sits
-      within `EDGE_FRAC` of the box width from a bound and the gradient pushes outward,
-      so optima on edges (spec B4) and flat plateaus (zero gradient) both pass.
+Guards per start:
+- **No step may lower lnL.** A step whose lnL is lower than the start's current value, or
+  non-finite, is rejected: the start keeps its point and its L-BFGS-B state is rebuilt
+  there (memory cleared). `MAX_RESETS` rejections in a row mark the start `stalled`: it is
+  no longer stepped and does not count as converged.
+- **Converged** (tested every `CHECK` iterations): (a) 0 ≤ rise < `DLNL_TOL` nat over the
+  last `WINDOW` iterations, and (b) the projected gradient, max |∂lnL/∂x|, is below `GTOL`
+  nat per dex, where a component is projected out only when its parameter is ON a bound
+  (within `BOUND_TOL` of the width) and the gradient pushes outward. (The earlier test
+  projected anything within 1 % of a bound, so a start crawling near an edge passed.)
+- **Converged is re-tested.** At every check each converged start takes one step; if lnL
+  rises by more than `DLNL_TOL` it goes back to active.
 A start whose lnL is non-finite at its initial point is recorded as failed, not redrawn.
 
 Starts (spec D3: none from Discovery): `--n-box` uniform in the box; `--n-single` with
@@ -35,7 +44,9 @@ each pulsar's (σp, γp) drawn from N(median, (q84 − q16)/2) of Argus's own si
 posterior (`results/single_psr/argus/<psr>.json`, Phase 3 of the parent spec) and the
 two GW coordinates uniform in the box; `--n-probe` taken whole from Argus's own v3 probe
 draws (67 pulsars only; spec D3 as amended 2026-12-01), chosen without replacement by the
-seed. All starts are clipped 1e-3 of the box width inside the bounds, and seeded.
+seed. All starts are clipped 1e-3 of the box width inside the bounds, and seeded. With
+`--warm-from TAG` the starts are instead the points of TAG's checkpoint (the earlier
+optimiser's u, mapped to x and clipped onto the box), with TAG's labels.
 
 The surface is multimodal (spec §12, 2026-12-01): starts settle in basins that differ in
 which component owns each pulsar's red signal, so the best optimum is the best basin found.
@@ -62,7 +73,6 @@ import orf_gradient as og  # noqa: E402
 
 import jax  # noqa: E402
 import jax.numpy as jnp  # noqa: E402
-import optax  # noqa: E402
 
 CONFIG = og.WF / "configs/frozen/ng15_nb_v3.ini"
 SINGLE_PSR = og.WF / "results/single_psr/argus"
@@ -72,6 +82,8 @@ OUTPUTS = og.DEFAULT_INGEST.parent.parent / "outputs/stat/fit"
 WINDOW, CHECK = 25, 25
 DLNL_TOL, GTOL, EDGE_FRAC = 1e-3, 1e-2, 1e-2
 START_MARGIN = 1e-3
+BOUND_TOL = 1e-9  # a parameter this close to a bound (fraction of width) is ON it
+MAX_RESETS = 3  # rejected steps in a row before a start is marked stalled
 V2_ATOL = 1e-8
 
 
@@ -129,11 +141,15 @@ def x_to_u(x, lo, hi):
     return np.log(f) - np.log1p(-f)
 
 
-def projected_gradient(gx, x, lo, hi):
-    """∂lnL/∂x with outward-pushing components at a bound (within EDGE_FRAC) zeroed."""
+def projected_gradient(gx, x, lo, hi, tol=EDGE_FRAC):
+    """∂lnL/∂x with outward-pushing components at a bound zeroed.
+
+    A parameter counts as at a bound within `tol` of the box width: the optimiser uses
+    BOUND_TOL (on the bound); EDGE_FRAC (1 %) is the earlier optimiser's test, kept as the
+    default for `diag_checkpoint.py`, which reads that optimiser's checkpoints."""
     width = hi - lo
-    at_lo = (x - lo) < EDGE_FRAC * width
-    at_hi = (hi - x) < EDGE_FRAC * width
+    at_lo = (x - lo) <= tol * width
+    at_hi = (hi - x) <= tol * width
     out = np.where(at_lo & (gx < 0), 0.0, gx)
     return np.where(at_hi & (out > 0), 0.0, out)
 
@@ -174,7 +190,9 @@ def make_starts(names, lo, hi, n_box, n_single, seed, n_probe=0):
         import common
 
         if list(names) != common.pulsars():
-            raise SystemExit("--n-probe needs the full 67-pulsar array in manifest order")
+            raise SystemExit(
+                "--n-probe needs the full 67-pulsar array in manifest order"
+            )
         draws = probe_x()
         flat = draws.reshape(-1, draws.shape[-1])
         pick = np.sort(rng.choice(len(flat), size=n_probe, replace=False))
@@ -188,66 +206,128 @@ def make_starts(names, lo, hi, n_box, n_single, seed, n_probe=0):
 # ------------------------------------------------------------------------- optimiser
 
 
+# ------------------------------------------------------------------------- optimiser
+
+ACTIVE, CONVERGED, FAILED, STALLED = 0, 1, 2, 3
+STATUS_NAMES = {
+    ACTIVE: "max_iter",
+    CONVERGED: "converged",
+    FAILED: "failed",
+    STALLED: "stalled",
+}
+
+
 def build(kf, lo, hi, w, max_ls):
-    """Jitted, vmapped pieces over a batch of u: one L-BFGS step, lnL and ∂lnL/∂x."""
+    """Jitted, vmapped L-BFGS-B pieces over a batch of x (the objective is −lnL)."""
     fns = og.make_fns(kf)
     eye = jnp.eye(kf.Npsr, dtype=jnp.float64)
-    lo_j, hi_j = jnp.asarray(lo), jnp.asarray(hi)
 
     def lnl_x(x):
         return fns["lnl_at"](eye, x_to_p(x, w))
 
-    def objective(u):
-        v = -lnl_x(u_to_x(u, lo_j, hi_j))
+    return {**solver_pieces(lnl_x, lo, hi, max_ls), "lnl_x": lnl_x, "fns": fns}
+
+
+def solver_pieces(lnl, lo, hi, max_ls):
+    """init / step over a batch of x for maximising `lnl` in the box (also used by tests)."""
+    bounds = (jnp.asarray(lo), jnp.asarray(hi))
+
+    def objective(x):
+        v = -lnl(x)
         return jnp.where(jnp.isfinite(v), v, jnp.inf)
 
-    opt = optax.lbfgs(
-        memory_size=10,
-        linesearch=optax.scale_by_zoom_linesearch(max_linesearch_steps=max_ls),
-    )
-    vg = optax.value_and_grad_from_state(objective)
+    solver = make_solver(objective, max_ls)
 
-    def step(u, state):
-        v, g = vg(u, state=state)
-        upd, state = opt.update(g, state, u, value=v, grad=g, value_fn=objective)
-        return optax.apply_updates(u, upd), state
+    def init_one(x):
+        return solver.init_state(x, bounds=bounds)
 
-    def freeze(done, new, old):
-        def pick(a, b):
-            m = done.reshape(done.shape + (1,) * (a.ndim - 1))
-            return jnp.where(m, b, a)
-
-        return jax.tree_util.tree_map(pick, new, old)
-
-    def stepped(u, state, done):
-        u_new, s_new = jax.vmap(step)(u, state)
-        u_out, s_out = freeze(done, (u_new, s_new), (u, state))
-        ls = optax.tree_utils.tree_get(s_new, "num_linesearch_steps")
-        return u_out, s_out, ls
-
-    def lnl_and_gx(u):
-        x = u_to_x(u, lo_j, hi_j)
-        v, gx = jax.value_and_grad(lnl_x)(x)
-        return v, gx, x
+    def step_one(x, state):
+        out = solver.update(x, state, bounds=bounds)
+        return out.params, out.state
 
     return {
-        "init": jax.jit(jax.vmap(opt.init)),
-        "step": jax.jit(stepped),
-        "lnl_gx": jax.jit(jax.vmap(lnl_and_gx)),
-        "lnl_x": lnl_x,
-        "fns": fns,
+        "init": jax.jit(jax.vmap(init_one)),
+        "step": jax.jit(jax.vmap(step_one)),
+        "init_shape": jax.vmap(init_one),
     }
 
 
-def save_ckpt(path, it, u, state, done, failed, hist, evals, wall):
+def make_solver(objective, max_ls):
+    import jaxopt
+
+    return jaxopt.LBFGSB(
+        fun=objective,
+        maxiter=1,  # driven one update at a time from Python
+        tol=0.0,
+        maxls=max_ls,
+        history_size=10,
+        verbose=False,
+        implicit_diff=False,
+    )
+
+
+def run_chunked(fn, idx, chunk, *trees):
+    """fn over the rows `idx` of each batched pytree in `trees`, `chunk` rows at a time.
+
+    A short last chunk is padded with repeats of its first row (fixed shapes: one compile)
+    and the pad is dropped. Returns fn's output stacked over `idx`, in order."""
+    outs = []
+    for i in range(0, len(idx), chunk):
+        sel = idx[i : i + chunk]
+        k = len(sel)
+        pad = np.concatenate([sel, np.full(chunk - k, sel[0])])
+        args = [jax.tree_util.tree_map(lambda a: a[pad], t) for t in trees]
+        out = jax.block_until_ready(fn(*args))
+        outs.append(jax.tree_util.tree_map(lambda a: a[:k], out))
+    return jax.tree_util.tree_map(lambda *a: jnp.concatenate(a), *outs)
+
+
+def scatter(tree, idx, rows):
+    """tree with its rows `idx` replaced by `rows` (both batched pytrees)."""
+    return jax.tree_util.tree_map(lambda a, b: a.at[idx].set(b), tree, rows)
+
+
+def step_rows(pieces, chunk, x, state, idx):
+    """One L-BFGS-B step on rows `idx`, with the no-drop guard.
+
+    Returns (x, state, lnl_new over idx, accepted mask over idx, line-search iterations over
+    idx). Rejected rows keep their x, and their state is rebuilt at that x."""
+    x_new, s_new = run_chunked(pieces["step"], idx, chunk, x, state)
+    v_old = -np.asarray(state.value)[idx]
+    v_new = -np.asarray(s_new.value)
+    ls = (
+        np.asarray(s_new.num_linesearch_iter)
+        - np.asarray(state.num_linesearch_iter)[idx]
+    )
+    ok = np.isfinite(v_new) & (v_new >= v_old)
+    if ok.any():
+        good = idx[ok]
+        x = x.at[good].set(x_new[ok])
+        state = scatter(state, good, jax.tree_util.tree_map(lambda a: a[ok], s_new))
+    if (~ok).any():
+        bad = idx[~ok]
+        state = scatter(state, bad, run_chunked(pieces["init"], bad, chunk, x))
+    return x, state, np.where(ok, v_new, v_old), ok, ls
+
+
+def newly_converged(status, rise, gmax):
+    """Active starts that pass the test: 0 ≤ rise < DLNL_TOL and projected |g| < GTOL.
+
+    A fall in lnL over the window (rise < 0) never passes; NaN fails every comparison.
+    """
+    with np.errstate(invalid="ignore"):
+        return (status == ACTIVE) & (rise >= 0) & (rise < DLNL_TOL) & (gmax < GTOL)
+
+
+def save_ckpt(path, it, x, state, status, resets, hist, evals, wall):
     leaves = jax.tree_util.tree_leaves(state)
     tmp = path.with_suffix(".tmp.npz")
     np.savez(
         tmp,
         it=it,
-        u=np.asarray(u),
-        done=np.asarray(done),
-        failed=np.asarray(failed),
+        x=np.asarray(x),
+        status=np.asarray(status),
+        resets=np.asarray(resets),
         hist=np.asarray(hist),
         evals=np.asarray(evals),
         wall=np.asarray(wall),
@@ -258,21 +338,38 @@ def save_ckpt(path, it, u, state, done, failed, hist, evals, wall):
 
 def load_ckpt(path, state_template):
     with np.load(path) as a:
+        if "x" not in a.files:
+            raise SystemExit(
+                f"{path}: a checkpoint of the earlier optimiser; use --warm-from"
+            )
         treedef = jax.tree_util.tree_structure(state_template)
-        n = treedef.num_leaves
         state = jax.tree_util.tree_unflatten(
-            treedef, [jnp.asarray(a[f"leaf{i}"]) for i in range(n)]
+            treedef, [jnp.asarray(a[f"leaf{i}"]) for i in range(treedef.num_leaves)]
         )
         return (
             int(a["it"]),
-            jnp.asarray(a["u"]),
+            jnp.asarray(a["x"]),
             state,
-            a["done"].copy(),
-            a["failed"].copy(),
+            a["status"].copy(),
+            a["resets"].copy(),
             list(a["hist"]),
             list(a["evals"]),
             list(a["wall"]),
         )
+
+
+def warm_starts(tag, lo, hi):
+    """(x0, labels, record) from the earlier optimiser's checkpoint of `tag` (u → x)."""
+    ckpt = OUTPUTS / tag / "checkpoint.npz"
+    with np.load(ckpt) as a:
+        u, it = a["u"], int(a["it"])
+    labels = json.loads((RESULTS / tag / "starts.json").read_text())["labels"]
+    x0 = np.clip(np.asarray(u_to_x(jnp.asarray(u), lo, hi)), lo, hi)
+    return (
+        x0,
+        labels,
+        {"tag": tag, "path": str(ckpt), "sha256": og.sha256(ckpt), "iteration": it},
+    )
 
 
 def check_objective_against_harness(kf, pieces, w, n_draws=2):
@@ -299,18 +396,28 @@ def check_objective_against_harness(kf, pieces, w, n_draws=2):
                 "log10_ha_roundtrip_abs_err": ha_err,
             }
         )
-    ok = all(r["abs_diff"] <= V2_ATOL and r["log10_ha_roundtrip_abs_err"] < 1e-10 for r in rows)
-    return {"atol": V2_ATOL, "pass": ok, "draws": rows}, float(np.max(extras["stored_lnL"]))
+    ok = all(
+        r["abs_diff"] <= V2_ATOL and r["log10_ha_roundtrip_abs_err"] < 1e-10
+        for r in rows
+    )
+    return {"atol": V2_ATOL, "pass": ok, "draws": rows}, float(
+        np.max(extras["stored_lnL"])
+    )
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--tag", required=True)
-    ap.add_argument("--names", default=None, help="comma-separated subset (default: 67)")
+    ap.add_argument(
+        "--names", default=None, help="comma-separated subset (default: 67)"
+    )
     ap.add_argument("--n-box", type=int, default=16)
     ap.add_argument("--n-single", type=int, default=8)
     ap.add_argument("--n-probe", type=int, default=8)
     ap.add_argument("--seed", type=int, default=20261126)
+    ap.add_argument(
+        "--warm-from", default=None, help="start from this tag's old checkpoint"
+    )
     ap.add_argument("--max-iter", type=int, default=2000)
     ap.add_argument("--max-ls", type=int, default=10)
     ap.add_argument("--ckpt-every", type=int, default=25)
@@ -329,23 +436,35 @@ def main():
     lo, hi, w = read_box(n)
     out_dir = RESULTS / args.tag
     ck_dir = OUTPUTS / args.tag
+    if args.warm_from == args.tag:
+        raise SystemExit("--warm-from must name a different tag")
     out_dir.mkdir(parents=True, exist_ok=True)
     ck_dir.mkdir(parents=True, exist_ok=True)
     ckpt = ck_dir / "checkpoint.npz"
 
-    x0, labels = make_starts(
-        names, lo, hi, args.n_box, args.n_single, args.seed, n_probe=args.n_probe
-    )
+    warm = None
+    if args.warm_from:
+        x0, labels, warm = warm_starts(args.warm_from, lo, hi)
+        if x0.shape[1] != 2 + 2 * n:
+            raise SystemExit(
+                f"--warm-from {args.warm_from}: {x0.shape[1]} parameters, not {2 + 2 * n}"
+            )
+    else:
+        x0, labels = make_starts(
+            names, lo, hi, args.n_box, args.n_single, args.seed, n_probe=args.n_probe
+        )
     pieces = build(kf, lo, hi, w, args.max_ls)
     meta = {
         "task": "2.1/2.2",
         "args": vars(args),
+        "optimiser": "jaxopt L-BFGS-B in x (spec §12 draft 2026-12-13)",
         "device": str(jax.devices()[0]),
         "jax": jax.__version__,
-        "optax": optax.__version__,
+        "jaxopt": __import__("importlib.metadata").metadata.version("jaxopt"),
         "git_sha": __import__("common").git_sha(),
         "config": str(CONFIG.relative_to(og.REPO_ROOT)),
         "single_psr_dir": str(SINGLE_PSR.relative_to(og.REPO_ROOT)),
+        "warm_from": warm,
         "names": names,
         "box": {"lo": lo.tolist(), "hi": hi.tolist(), "w_pivot": w},
         "convergence": {
@@ -353,12 +472,16 @@ def main():
             "check_every": CHECK,
             "dlnl_tol": DLNL_TOL,
             "gtol_nat_per_dex": GTOL,
-            "edge_frac": EDGE_FRAC,
+            "bound_tol": BOUND_TOL,
+            "max_resets": MAX_RESETS,
         },
         "filter": kf.summary(),
     }
     (out_dir / "starts.json").write_text(
-        json.dumps({"seed": args.seed, "labels": labels, "x0": x0.tolist()}) + "\n"
+        json.dumps(
+            {"seed": args.seed, "warm_from": warm, "labels": labels, "x0": x0.tolist()}
+        )
+        + "\n"
     )
 
     harness = None
@@ -369,98 +492,109 @@ def main():
         if not harness["pass"]:
             raise SystemExit("objective does not reproduce the harness at ε = 0")
 
-    u = jnp.asarray(x_to_u(x0, lo, hi))
-    state = pieces["init"](u)
-    v0, _, _ = pieces["lnl_gx"](u)
-    failed = ~np.isfinite(np.asarray(v0))
-    done = failed.copy()
-    it, hist, evals, wall = 0, [np.asarray(v0)], [], []
+    m = len(labels)
+    every = np.arange(m)
+    x = jnp.asarray(x0)
     if ckpt.exists():
-        it, u, state, done, failed, hist, evals, wall = load_ckpt(ckpt, state)
+        template = jax.eval_shape(pieces["init_shape"], x)
+        it, x, state, status, resets, hist, evals, wall = load_ckpt(ckpt, template)
         print(f"resumed at iteration {it}", flush=True)
-    print(f"{len(labels)} starts, {int(failed.sum())} non-finite at x0", flush=True)
-    if failed.any():
-        print("non-finite at x0:", [labels[i] for i in np.where(failed)[0]], flush=True)
+    else:
+        state = run_chunked(pieces["init"], every, args.chunk, x)
+        v0 = -np.asarray(state.value)
+        status = np.where(np.isfinite(v0), ACTIVE, FAILED)
+        resets = np.zeros(m, dtype=int)
+        it, hist, evals, wall = 0, [v0], [], []
+    print(f"{m} starts, {int((status == FAILED).sum())} non-finite at x0", flush=True)
+    if (status == FAILED).any():
+        print(
+            "non-finite at x0:",
+            [labels[i] for i in np.where(status == FAILED)[0]],
+            flush=True,
+        )
 
-    def step_all(u, state, done):
-        """One vmapped step over the active (not done, not failed) starts only, a chunk
-        at a time. A short last chunk is padded with a repeat of its first start, marked
-        done so the step leaves it unchanged, and the pad is dropped before scattering.
-        Converged and failed starts are never stepped: a failed start's objective is inf,
-        so its line search would run to the cap and hold its whole chunk there."""
-        active = np.where(~done)[0]
-        ls_all = np.zeros(len(done), dtype=int)
-        for i in range(0, len(active), args.chunk):
-            idx = active[i : i + args.chunk]
-            k = len(idx)
-            pad = np.concatenate([idx, np.full(args.chunk - k, idx[0])])
-            mask = np.arange(args.chunk) >= k
-            take = lambda a: a[pad]  # noqa: E731
-            u_c, s_c, ls = pieces["step"](
-                u[pad], jax.tree_util.tree_map(take, state), jnp.asarray(mask)
-            )
-            put = lambda a, b: a.at[idx].set(b[:k])  # noqa: E731
-            u = put(u, u_c)
-            state = jax.tree_util.tree_map(put, state, s_c)
-            ls_all[idx] = np.asarray(ls)[:k]
-        return u, state, ls_all
+    def lnl_now():
+        return np.where(status == FAILED, hist[0], -np.asarray(state.value))
 
-    gmax = np.full(len(labels), np.nan)
-    ls_hist = []
+    def pgrad():
+        gx = -np.asarray(state.grad)  # ∂lnL/∂x at the current points, from the state
+        return projected_gradient(gx, np.asarray(x), lo, hi, tol=BOUND_TOL)
+
     t_start = time.perf_counter()
-    while it < args.max_iter and not done.all():
+    while it < args.max_iter and (status == ACTIVE).any():
         t = time.perf_counter()
-        u, state, ls = step_all(u, state, done)
-        # The line search leaves lnL at the accepted point in the state: no extra
-        # evaluation. A failed start keeps its non-finite start value.
-        v = -np.asarray(jax.block_until_ready(optax.tree_utils.tree_get(state, "value")))
-        v = np.where(failed, hist[0], v)
+        idx = np.where(status == ACTIVE)[0]
+        x, state, _, ok, ls = step_rows(pieces, args.chunk, x, state, idx)
+        resets[idx] = np.where(ok, 0, resets[idx] + 1)
+        status[idx[resets[idx] >= MAX_RESETS]] = STALLED
         wall.append(time.perf_counter() - t)
-        # Line-search evaluations, plus the step's own value-and-grad, of the slowest
-        # active start (from iteration 201 of the NG15 run on; before that, + 2,
-        # and the max was over all 32 starts, failed ones included).
-        evals.append(int(np.max(ls[~done], initial=0)) + 1)
-        ls_hist.append(ls)
-        hist.append(v)
+        # Line-search iterations of the slowest stepped start: each is one value-and-grad
+        # (L-BFGS-B takes the new point's gradient from its line search). A rejected step
+        # also costs one more evaluation, to rebuild the state; not counted here.
+        evals.append(int(np.max(ls, initial=0)))
+        hist.append(lnl_now())
         it += 1
         if it % CHECK == 0 and len(hist) > WINDOW:
-            _, gx, x = pieces["lnl_gx"](u)
             with np.errstate(invalid="ignore"):
                 rise = hist[-1] - hist[-1 - WINDOW]
-            pg = projected_gradient(np.asarray(gx), np.asarray(x), lo, hi)
-            gmax = np.max(np.abs(pg), axis=1)
-            newly = (~done) & np.isfinite(v) & (rise < DLNL_TOL) & (gmax < GTOL)
-            done = done | newly
+            gmax = np.max(np.abs(pgrad()), axis=1)
+            newly = newly_converged(status, rise, gmax)
+            parked = np.where((status == CONVERGED) & ~newly)[0]
+            reopened = []
+            if parked.size:
+                # Re-test: one step from each earlier-converged start; a rise of more than
+                # DLNL_TOL sends it back to active (the step is kept either way: lnL
+                # cannot fall).
+                v_before = hist[-1][parked]
+                x, state, v_after, _, _ = step_rows(
+                    pieces, args.chunk, x, state, parked
+                )
+                back = parked[(v_after - v_before) > DLNL_TOL]
+                status[back] = ACTIVE
+                resets[back] = 0
+                reopened = [labels[i] for i in back]
+                hist[-1] = lnl_now()
+            status[newly] = CONVERGED
             print(
-                f"it {it}: best {np.nanmax(v):.4f}, converged {int((done & ~failed).sum())}"
-                f"/{len(labels)}, mean {np.mean(wall[-CHECK:]):.2f} s/it, "
-                f"ls per active start (mean over window) "
-                f"{np.round(np.mean(ls_hist[-CHECK:], axis=0)[~done], 1).tolist()}",
+                f"it {it}: best {np.nanmax(hist[-1]):.4f}, converged "
+                f"{int((status == CONVERGED).sum())}/{m}, stalled {int((status == STALLED).sum())}, "
+                f"active {int((status == ACTIVE).sum())}, mean {np.mean(wall[-CHECK:]):.2f} s/it, "
+                f"max ls {int(np.max(evals[-CHECK:]))}"
+                + (f", reopened {reopened}" if reopened else ""),
                 flush=True,
             )
         if it % args.ckpt_every == 0:
-            save_ckpt(ckpt, it, u, state, done, failed, hist, evals, wall)
-    save_ckpt(ckpt, it, u, state, done, failed, hist, evals, wall)
+            save_ckpt(ckpt, it, x, state, status, resets, hist, evals, wall)
+    save_ckpt(ckpt, it, x, state, status, resets, hist, evals, wall)
 
-    v, gx, x = pieces["lnl_gx"](u)
-    v, x = np.asarray(v), np.asarray(x)
-    pg = projected_gradient(np.asarray(gx), x, lo, hi)
-    gmax = np.max(np.abs(pg), axis=1)
+    v = lnl_now()
+    xs = np.asarray(x)
+    gmax = np.max(np.abs(pgrad()), axis=1)
     H = np.array(hist)
-    converged = done & ~failed
+    converged = status == CONVERGED
     optima = []
     for i, lab in enumerate(labels):
         optima.append(
             {
                 "label": lab,
-                "status": "failed" if failed[i] else ("converged" if converged[i] else "max_iter"),
+                "status": STATUS_NAMES[int(status[i])],
                 "lnL": float(v[i]),
                 "lnL_start": float(H[0, i]),
                 "max_projected_grad": float(gmax[i]),
-                "x": x[i].tolist(),
-                "p": np.asarray(x_to_p(jnp.asarray(x[i]), w)).tolist(),
-                "near_lo": [int(j) for j in np.where((x[i] - lo) < EDGE_FRAC * (hi - lo))[0]],
-                "near_hi": [int(j) for j in np.where((hi - x[i]) < EDGE_FRAC * (hi - lo))[0]],
+                "x": xs[i].tolist(),
+                "p": np.asarray(x_to_p(jnp.asarray(xs[i]), w)).tolist(),
+                "on_lo": [
+                    int(j) for j in np.where((xs[i] - lo) <= BOUND_TOL * (hi - lo))[0]
+                ],
+                "on_hi": [
+                    int(j) for j in np.where((hi - xs[i]) <= BOUND_TOL * (hi - lo))[0]
+                ],
+                "near_lo": [
+                    int(j) for j in np.where((xs[i] - lo) < EDGE_FRAC * (hi - lo))[0]
+                ],
+                "near_hi": [
+                    int(j) for j in np.where((hi - xs[i]) < EDGE_FRAC * (hi - lo))[0]
+                ],
             }
         )
     conv_lnl = v[converged]
@@ -473,21 +607,26 @@ def main():
         "wall_s_per_iteration_mean": float(np.mean(wall)) if wall else None,
         "evals_per_iteration_mean": float(np.mean(evals)) if evals else None,
         "evals_total": int(np.sum(evals)),
-        "n_starts": len(labels),
+        "n_starts": m,
         "n_converged": int(converged.sum()),
-        "n_failed": int(failed.sum()),
+        "n_failed": int((status == FAILED).sum()),
+        "n_stalled": int((status == STALLED).sum()),
         "best_lnL": float(np.nanmax(v)),
         "best_reaches_probe_max": (
-            None if max_draw_lnl is None else bool(np.nanmax(v[converged], initial=-np.inf) >= max_draw_lnl)
+            None
+            if max_draw_lnl is None
+            else bool(np.nanmax(v[converged], initial=-np.inf) >= max_draw_lnl)
         ),
         "converged_lnL_spread": float(np.ptp(conv_lnl)) if conv_lnl.size else None,
         "optima": optima,
     }
     (out_dir / "optima.json").write_text(json.dumps(summary, indent=2) + "\n")
-    np.savez_compressed(out_dir / "history.npz", lnL=H, wall=np.array(wall), evals=np.array(evals))
+    np.savez_compressed(
+        out_dir / "history.npz", lnL=H, wall=np.array(wall), evals=np.array(evals)
+    )
     print(
-        f"done: {summary['n_converged']}/{len(labels)} converged, best lnL "
-        f"{summary['best_lnL']:.4f}, spread {summary['converged_lnL_spread']}",
+        f"done: {summary['n_converged']}/{m} converged, {summary['n_stalled']} stalled, "
+        f"best lnL {summary['best_lnL']:.4f}, spread {summary['converged_lnL_spread']}",
         flush=True,
     )
 

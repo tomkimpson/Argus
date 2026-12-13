@@ -1,6 +1,6 @@
 """Cheap checks of the Phase 2 optimiser's maps and starts (no filter, CPU only).
 
-    pytest workflows/ng15_nb/stat/fit/test_optimise.py
+pytest workflows/ng15_nb/stat/fit/test_optimise.py
 """
 
 import json
@@ -85,8 +85,91 @@ def test_probe_starts_are_argus_draws():
     x0, labels = opt.make_starts(names, lo, hi, 2, 0, seed=3, n_probe=4)
     draws = opt.probe_x()
     for row, lab in zip(x0[2:], labels[2:]):
-        c, d = (int(t) for t in lab[len("probe_c"):].split("d"))
+        c, d = (int(t) for t in lab[len("probe_c") :].split("d"))
         margin = opt.START_MARGIN * (hi - lo)
         assert np.allclose(row, np.clip(draws[c, d], lo + margin, hi - margin))
     with pytest.raises(SystemExit):
         opt.make_starts(NAMES, *opt.read_box(len(NAMES))[:2], 1, 0, seed=3, n_probe=1)
+
+
+# ------------------------------------------------- the L-BFGS-B driver on toy surfaces
+
+
+def _toy(c, scale):
+    """A concave quadratic lnL with its maximum at c (possibly outside the box)."""
+    import jax.numpy as jnp
+
+    c, scale = jnp.asarray(c), jnp.asarray(scale)
+    return lambda x: -jnp.sum(scale * (x - c) ** 2)
+
+
+def _drive(lnl, x0, lo, hi, n_iter=60, chunk=2):
+    import jax.numpy as jnp
+
+    pieces = opt.solver_pieces(lnl, lo, hi, max_ls=10)
+    idx = np.arange(len(x0))
+    x = jnp.asarray(x0, dtype=jnp.float64)
+    state = opt.run_chunked(pieces["init"], idx, chunk, x)
+    hist = [-np.asarray(state.value)]
+    for _ in range(n_iter):
+        x, state, v, _, _ = opt.step_rows(pieces, chunk, x, state, idx)
+        hist.append(v)
+    return np.asarray(x), state, np.array(hist)
+
+
+def test_lbfgsb_leaves_a_bound_when_the_gradient_points_inward():
+    # The iteration-1225 trap: a start ON a bound whose optimum is inside the box. Under
+    # the earlier logit map dx/du = 0 there and the start could never move.
+    lo, hi = np.full(3, -12.0), np.full(3, -4.0)
+    c = np.array([-7.0, -9.5, -4.5])
+    x0 = np.array([[-12.0, -4.0, -12.0], [-4.0, -12.0 + 1e-6, -8.0]])
+    x, _, hist = _drive(_toy(c, [1.0, 30.0, 0.05]), x0, lo, hi)
+    assert np.allclose(x, c, atol=1e-5)
+    assert np.all(np.diff(hist, axis=0) >= 0)
+
+
+def test_lbfgsb_stops_on_the_bound_and_projects_the_gradient():
+    lo, hi = np.zeros(2), np.ones(2)
+    c = np.array([1.7, 0.3])  # optimum outside the box in the first coordinate
+    x, state, _ = _drive(
+        _toy(c, [1.0, 1.0]), np.array([[0.2, 0.9], [0.0, 0.0]]), lo, hi
+    )
+    assert np.all(x[:, 0] == 1.0) and np.allclose(x[:, 1], 0.3, atol=1e-6)
+    gx = -np.asarray(state.grad)  # ∂lnL/∂x, pushing out through the upper bound
+    assert np.all(gx[:, 0] > 1.0)
+    pg = opt.projected_gradient(gx, x, lo, hi, tol=opt.BOUND_TOL)
+    assert np.max(np.abs(pg)) < 1e-6
+
+
+def test_a_step_that_lowers_lnl_is_rejected_and_the_state_rebuilt():
+    # A sharp peak and a one-trial line search: the first trial overshoots to the bound,
+    # where lnL is lower than at the start, and the line search cannot shrink the step.
+    import jax.numpy as jnp
+
+    lo, hi = np.zeros(2), np.ones(2)
+    pieces = opt.solver_pieces(_toy([0.5, 0.5], [1000.0, 1000.0]), lo, hi, max_ls=1)
+    idx = np.arange(2)
+    x0 = jnp.asarray(
+        [[0.1, 0.5], [0.5, 0.5]]
+    )  # the second start is already at the peak
+    state = opt.run_chunked(pieces["init"], idx, 2, x0)
+    v0 = -np.asarray(state.value)
+    x, state2, v, ok, _ = opt.step_rows(pieces, 2, x0, state, idx)
+    assert not ok[0]  # the overshoot was refused
+    assert np.array_equal(np.asarray(x)[0], np.asarray(x0)[0]) and v[0] == v0[0]
+    assert int(state2.num_updates[0]) == 0  # memory cleared: rebuilt at the old point
+    assert np.all(v >= v0) and np.all(np.isfinite(v))
+
+
+def test_convergence_needs_a_non_negative_small_rise_and_small_gradient():
+    status = np.full(5, opt.ACTIVE)
+    status[4] = opt.CONVERGED
+    rise = np.array([5e-4, -571.0, 5e-4, np.nan, 0.0])
+    gmax = np.array([5e-3, 0.0, 5e-2, 0.0, 0.0])
+    assert opt.newly_converged(status, rise, gmax).tolist() == [
+        True,
+        False,
+        False,
+        False,
+        False,
+    ]
