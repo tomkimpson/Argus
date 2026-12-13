@@ -91,6 +91,7 @@ START_MARGIN = 1e-3
 BOUND_TOL = 1e-9  # a parameter this close to a bound (fraction of width) is ON it
 FIRST_STEP_DEX = 0.1  # largest move of a memoryless first trial (alpha0 = 1)
 ARMIJO_C1 = 1e-4
+SOLVER_ID = "projected-lbfgs-1"  # written into checkpoints; resume refuses any other
 MAX_RESETS = 3  # failed line searches in a row before a start is marked stalled
 V2_ATOL = 1e-8
 
@@ -442,17 +443,30 @@ def save_ckpt(path, it, x, state, status, resets, hist, evals, wall):
         hist=np.asarray(hist),
         evals=np.asarray(evals),
         wall=np.asarray(wall),
+        solver=SOLVER_ID,
         **{f"leaf{i}": np.asarray(a) for i, a in enumerate(leaves)},
     )
     tmp.replace(path)
 
 
 def load_ckpt(path, state_template):
+    """Resume state, refusing a checkpoint written by any other solver: the logit
+    optimiser's (no `x`) or jaxopt's (an `x` but 13 leaves, no solver id), whose leaves
+    would otherwise fill the state in the wrong order."""
     with np.load(path) as a:
         if "x" not in a.files:
             raise SystemExit(
                 f"{path}: a checkpoint of the earlier optimiser; use --warm-from"
             )
+        found = str(a["solver"]) if "solver" in a.files else None
+        if found != SOLVER_ID:
+            raise SystemExit(f"{path}: written by solver {found!r}, not {SOLVER_ID!r}")
+        tmpl = jax.tree_util.tree_leaves(state_template)
+        n_leaves = sum(k.startswith("leaf") for k in a.files)
+        if n_leaves != len(tmpl) or any(
+            a[f"leaf{i}"].shape != t.shape for i, t in enumerate(tmpl)
+        ):
+            raise SystemExit(f"{path}: state leaves do not match this solver's")
         treedef = jax.tree_util.tree_structure(state_template)
         state = jax.tree_util.tree_unflatten(
             treedef, [jnp.asarray(a[f"leaf{i}"]) for i in range(treedef.num_leaves)]
@@ -532,6 +546,13 @@ def main():
     ap.add_argument("--max-iter", type=int, default=2000)
     ap.add_argument("--max-ls", type=int, default=10)
     ap.add_argument("--ckpt-every", type=int, default=25)
+    ap.add_argument(
+        "--budget-hours",
+        type=float,
+        default=None,
+        help="stop stepping after this much wall time in this session and write the "
+        "outputs (set it below the SLURM --time, so a capped run ends cleanly)",
+    )
     ap.add_argument(
         "--chunk",
         type=int,
@@ -633,7 +654,12 @@ def main():
         return projected_gradient(gx, np.asarray(x), lo, hi, tol=BOUND_TOL)
 
     t_start = time.perf_counter()
+    budget_s = None if args.budget_hours is None else 3600.0 * args.budget_hours
+    stopped_by = "all_done"
     while it < args.max_iter and (status == ACTIVE).any():
+        if budget_s is not None and time.perf_counter() - t_start > budget_s:
+            stopped_by = "budget"
+            break
         t = time.perf_counter()
         idx = np.where(status == ACTIVE)[0]
         x, state, _, ok, ls = step_rows(pieces, args.chunk, x, state, idx)
@@ -716,6 +742,11 @@ def main():
         "objective_vs_harness": harness,
         "max_stored_lnL_of_probe_draws": max_draw_lnl,
         "iterations": it,
+        "stopped_by": (
+            "max_iter"
+            if stopped_by == "all_done" and (status == ACTIVE).any()
+            else stopped_by
+        ),
         "wall_s_total_this_session": time.perf_counter() - t_start,
         "wall_s_per_iteration_mean": float(np.mean(wall)) if wall else None,
         "evals_per_iteration_mean": float(np.mean(evals)) if evals else None,

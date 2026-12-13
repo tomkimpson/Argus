@@ -218,6 +218,17 @@ def test_checkpoint_round_trip(tmp_path):
         assert np.array_equal(np.asarray(a), np.asarray(b))
     assert status2.tolist() == status.tolist() and resets2.tolist() == [0, 3]
     assert evals == [2, 3] and wall == [0.1, 0.2] and len(hist) == 2
+    # a checkpoint from another solver is refused, not loaded into the wrong leaves
+    with np.load(path) as z:
+        d = dict(z)
+    foreign = tmp_path / "jaxopt.npz"
+    np.savez(foreign, **{k: v for k, v in d.items() if k != "solver"})
+    with pytest.raises(SystemExit):
+        opt.load_ckpt(foreign, template)
+    extra = tmp_path / "extra_leaf.npz"
+    np.savez(extra, **d, leaf99=np.zeros(2))
+    with pytest.raises(SystemExit):
+        opt.load_ckpt(extra, template)
     # the resumed run takes the same next step as the uninterrupted one
     xa, *_ = opt.step_rows(pieces, 2, x, state, idx)
     xb, *_ = opt.step_rows(pieces, 2, x2, state2, idx)
