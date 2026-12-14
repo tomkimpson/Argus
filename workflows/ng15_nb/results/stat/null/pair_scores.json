@@ -1,0 +1,195 @@
+{
+  "spec": "spec/detection-statistic.md task 3.5",
+  "inputs": {
+    "G_archive": {
+      "path": "/fred/oz022/tkimpson/Argus/workflows/ng15_nb/outputs/stat/opening/G_v3probe_eps000.npz",
+      "sha256": "6ba8208509192af1c69fd33a9b9285c11a54a5b5b22d9394aff782cbcf970005"
+    },
+    "draws": {
+      "path": "/fred/oz022/tkimpson/Argus-ng15nb-p5c/workflows/ng15_nb/outputs/ng15_nb_v3_probe_eps000/ng15_nb_v3_probe_eps000_results.nc",
+      "sha256": "742bf6dad46d4384720b3d4b6deb2b43dbe0d0984b04e1ab32d0b7470c817f1c"
+    }
+  },
+  "git_sha": "c26aac710eda7ad1304df06a807f5d0348323db8",
+  "S_bar": 22.068253301396076,
+  "n_pairs": 2211,
+  "n_bins": 15,
+  "binning": "equal pair count over sorted angular separation",
+  "binned_sum": 22.068253301396073,
+  "sum_minus_S_bar": -3.552713678800501e-15,
+  "atol": 1e-10,
+  "pass": true,
+  "G_bar_asymmetry_max_abs": 0.010487567898108896,
+  "reported_only": {
+    "hd_lsq_amplitude_of_pair_scores": 0.16413085210458034,
+    "n_bins_sign_agrees_with_hd": 11,
+    "pair_score_vs_hd_pearson": 0.10328238856776274
+  },
+  "bins": [
+    {
+      "zeta_min_deg": 0.953740117369288,
+      "zeta_max_deg": 19.15112527576287,
+      "zeta_mean_deg": 12.822528096373706,
+      "n_pairs": 148,
+      "pair_score_mean": 0.057354221305403415,
+      "pair_score_se": 0.02007540210363446,
+      "hd_mean": 0.41054402513318305,
+      "contribution": 7.174973460307097,
+      "sign_agrees_with_hd": true
+    },
+    {
+      "zeta_min_deg": 19.401405802554383,
+      "zeta_max_deg": 28.378629414747248,
+      "zeta_mean_deg": 23.66309363888773,
+      "n_pairs": 148,
+      "pair_score_mean": 0.06201799177269513,
+      "pair_score_se": 0.025892745939070053,
+      "hd_mean": 0.28948316916070954,
+      "contribution": 5.172643804064153,
+      "sign_agrees_with_hd": true
+    },
+    {
+      "zeta_min_deg": 28.47657693391951,
+      "zeta_max_deg": 36.97431656713533,
+      "zeta_mean_deg": 32.64600606247941,
+      "n_pairs": 148,
+      "pair_score_mean": 0.086580188499218,
+      "pair_score_se": 0.026797347561138822,
+      "hd_mean": 0.17979090911495993,
+      "contribution": 4.582803628336713,
+      "sign_agrees_with_hd": true
+    },
+    {
+      "zeta_min_deg": 37.004277220342196,
+      "zeta_max_deg": 44.30203440233691,
+      "zeta_mean_deg": 40.94199478367565,
+      "n_pairs": 148,
+      "pair_score_mean": 0.05007386649745182,
+      "pair_score_se": 0.022393188862831884,
+      "hd_mean": 0.08431461568178729,
+      "contribution": 1.0708870899411829,
+      "sign_agrees_with_hd": true
+    },
+    {
+      "zeta_min_deg": 44.310500501766775,
+      "zeta_max_deg": 53.41881708566334,
+      "zeta_mean_deg": 49.052306543439045,
+      "n_pairs": 148,
+      "pair_score_mean": 0.04552476990818508,
+      "pair_score_se": 0.02302487237407491,
+      "hd_mean": 0.003201616245502353,
+      "contribution": 0.2539100899121021,
+      "sign_agrees_with_hd": true
+    },
+    {
+      "zeta_min_deg": 53.44502339908952,
+      "zeta_max_deg": 62.05254211141355,
+      "zeta_mean_deg": 57.56632454751472,
+      "n_pairs": 148,
+      "pair_score_mean": 0.001738573896766706,
+      "pair_score_se": 0.016126797693904175,
+      "hd_mean": -0.06537740571824789,
+      "contribution": -0.16323223406001924,
+      "sign_agrees_with_hd": false
+    },
+    {
+      "zeta_min_deg": 62.08554997181814,
+      "zeta_max_deg": 71.30280009468844,
+      "zeta_mean_deg": 66.07530242878184,
+      "n_pairs": 147,
+      "pair_score_mean": 0.010960726149561735,
+      "pair_score_se": 0.015645883515137977,
+      "hd_mean": -0.11422347768063953,
+      "contribution": -0.34934381328662517,
+      "sign_agrees_with_hd": false
+    },
+    {
+      "zeta_min_deg": 71.32723372869549,
+      "zeta_max_deg": 81.58611331881981,
+      "zeta_mean_deg": 76.76126710962444,
+      "n_pairs": 147,
+      "pair_score_mean": 0.003495800306096289,
+      "pair_score_se": 0.019115022896483227,
+      "hd_mean": -0.14612593241648178,
+      "contribution": -0.19668338548329367,
+      "sign_agrees_with_hd": false
+    },
+    {
+      "zeta_min_deg": 81.58887898021509,
+      "zeta_max_deg": 91.92430041153364,
+      "zeta_mean_deg": 86.90999921327268,
+      "n_pairs": 147,
+      "pair_score_mean": -0.02611709075001056,
+      "pair_score_se": 0.01629320346320146,
+      "hd_mean": -0.14847353818653258,
+      "contribution": 1.159337520201753,
+      "sign_agrees_with_hd": true
+    },
+    {
+      "zeta_min_deg": 91.95558963421325,
+      "zeta_max_deg": 102.49215090057446,
+      "zeta_mean_deg": 97.61541256493815,
+      "n_pairs": 147,
+      "pair_score_mean": -0.00014432551058213093,
+      "pair_score_se": 0.013618052420189007,
+      "hd_mean": -0.12369430542666379,
+      "contribution": 0.04102169018307905,
+      "sign_agrees_with_hd": true
+    },
+    {
+      "zeta_min_deg": 102.50875789265596,
+      "zeta_max_deg": 113.90422578270936,
+      "zeta_mean_deg": 107.83526246816842,
+      "n_pairs": 147,
+      "pair_score_mean": -0.028169393113284355,
+      "pair_score_se": 0.01709811233247226,
+      "hd_mean": -0.07992892235261462,
+      "contribution": 0.6936378882693388,
+      "sign_agrees_with_hd": true
+    },
+    {
+      "zeta_min_deg": 113.97295939249321,
+      "zeta_max_deg": 124.92362241020551,
+      "zeta_mean_deg": 118.93819203118329,
+      "n_pairs": 147,
+      "pair_score_mean": -0.0004886703625094442,
+      "pair_score_se": 0.014279182338100695,
+      "hd_mean": -0.01736135638508482,
+      "contribution": -0.024965807640991843,
+      "sign_agrees_with_hd": true
+    },
+    {
+      "zeta_min_deg": 125.16048552101985,
+      "zeta_max_deg": 138.79159906383748,
+      "zeta_mean_deg": 131.98821377623247,
+      "n_pairs": 147,
+      "pair_score_mean": 0.023467263257450115,
+      "pair_score_se": 0.015129047165068151,
+      "hd_mean": 0.06469262028587186,
+      "contribution": 0.48940501976377604,
+      "sign_agrees_with_hd": true
+    },
+    {
+      "zeta_min_deg": 138.8353561207581,
+      "zeta_max_deg": 152.65536125474046,
+      "zeta_mean_deg": 145.65916510240197,
+      "n_pairs": 147,
+      "pair_score_mean": -0.0013117138708500686,
+      "pair_score_se": 0.010997044793369281,
+      "hd_mean": 0.14610167521986941,
+      "contribution": -0.005867974246253876,
+      "sign_agrees_with_hd": false
+    },
+    {
+      "zeta_min_deg": 152.77783926975442,
+      "zeta_max_deg": 178.7581949036956,
+      "zeta_mean_deg": 162.39967047009432,
+      "n_pairs": 147,
+      "pair_score_mean": 0.033483794802072274,
+      "pair_score_se": 0.017585085001953292,
+      "hd_mean": 0.21775326491046387,
+      "contribution": 2.1697263251340613,
+      "sign_agrees_with_hd": true
+    }
+  ]
+}

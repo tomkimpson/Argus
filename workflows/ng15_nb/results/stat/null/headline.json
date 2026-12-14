@@ -1,0 +1,97 @@
+{
+  "spec": "spec/detection-statistic.md task 3.1",
+  "statistic": "S_bar = S at the pooled-mean G of the 400 v3 probe draws (eps = 0)",
+  "inputs": {
+    "G_archive": {
+      "path": "/fred/oz022/tkimpson/Argus/workflows/ng15_nb/outputs/stat/opening/G_v3probe_eps000.npz",
+      "sha256": "6ba8208509192af1c69fd33a9b9285c11a54a5b5b22d9394aff782cbcf970005"
+    },
+    "draws": {
+      "path": "/fred/oz022/tkimpson/Argus-ng15nb-p5c/workflows/ng15_nb/outputs/ng15_nb_v3_probe_eps000/ng15_nb_v3_probe_eps000_results.nc",
+      "sha256": "742bf6dad46d4384720b3d4b6deb2b43dbe0d0984b04e1ab32d0b7470c817f1c"
+    },
+    "ensemble_1": {
+      "path": "/fred/oz022/tkimpson/Argus/workflows/ng15_nb/data/scrambles/ng15nb_stat_ens5000_seed20261120.npz",
+      "sha256": "9f47733b2c625289562040a2a20aed42bc4ad7b2ce42c6adafd80c48d6c8849d",
+      "seed": 20261120,
+      "n_scrambles": 5000
+    },
+    "ensemble_2": {
+      "path": "/fred/oz022/tkimpson/Argus/.claude/worktrees/phase-3-null-calibration/workflows/ng15_nb/data/scrambles/ng15nb_stat_null2_ens5000_seed20261214.npz",
+      "sha256": "e4dc36e05178524c516fb3260745ab6a6f8fc84520a3a8da54ab763d555b5292",
+      "seed": 20261214,
+      "n_scrambles": 5000
+    }
+  },
+  "git_sha": "c26aac710eda7ad1304df06a807f5d0348323db8",
+  "true_orf_vs_ensemble1_max_abs": 2.7755575615628914e-16,
+  "ensemble2_first50_shared_with_ensemble1_first50": 0,
+  "ensemble_1": {
+    "S": 22.068253301396076,
+    "n_scrambles": 5000,
+    "n_ge": 0,
+    "p": 0.0001999600079984003,
+    "p_sd": 0.0001999600079984003,
+    "p_floor": 0.0001999600079984003,
+    "null_mean": -0.0399518900638503,
+    "null_sd": 3.1778555332884344,
+    "z": 6.956957281372206,
+    "null_q05_q50_q95": [
+      -4.832622248965754,
+      -0.27951250940495914,
+      5.605358301239906
+    ]
+  },
+  "ensemble_2": {
+    "S": 22.068253301396076,
+    "n_scrambles": 5000,
+    "n_ge": 0,
+    "p": 0.0001999600079984003,
+    "p_sd": 0.0001999600079984003,
+    "p_floor": 0.0001999600079984003,
+    "null_mean": 0.022094218001686074,
+    "null_sd": 3.156500229047486,
+    "z": 6.984367965671619,
+    "null_q05_q50_q95": [
+      -4.734236443094889,
+      -0.23749230777107472,
+      5.6286801110169105
+    ]
+  },
+  "pooled_10000_reported_only": {
+    "S": 22.068253301396076,
+    "n_scrambles": 10000,
+    "n_ge": 0,
+    "p": 9.999000099990002e-05,
+    "p_sd": 9.999000099990002e-05,
+    "p_floor": 9.999000099990002e-05,
+    "null_mean": -0.008928836031082117,
+    "null_sd": 3.1671894569243655,
+    "z": 6.970590941176645,
+    "null_q05_q50_q95": [
+      -4.786911486141853,
+      -0.2572863828500128,
+      5.625362207649657
+    ]
+  },
+  "ensemble_1_reproduces_phase1": {
+    "pass": true,
+    "rel_diff": {
+      "S": 0.0,
+      "null_mean": 0.0,
+      "null_sd": 0.0,
+      "z": 0.0
+    },
+    "rtol": 1e-12
+  },
+  "agreement": {
+    "abs_p_diff": 0.0,
+    "combined_binomial_sd": 0.00028278615524357026,
+    "pass": true,
+    "rule": "|p1 - p2| <= sqrt(p_sd1^2 + p_sd2^2)"
+  },
+  "null_ks_2samp_reported_only": {
+    "statistic": 0.0164,
+    "pvalue": 0.5120142730148939
+  }
+}
