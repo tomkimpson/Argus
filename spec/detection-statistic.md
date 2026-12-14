@@ -488,17 +488,24 @@ value in one convention, and the overlap is stated.
 
 - [x] 4.1 Decide the interval definition (§9) and record it in §12 → T1 — verify by the
       user's approval of the entry. _(done 2026-12-14: draw quantiles, §12)_
-- [ ] 4.2 The pivot amplitude's 5/50/95 % over the 400 v3 probe draws, per chain and
+- [x] 4.2 The pivot amplitude's 5/50/95 % over the 400 v3 probe draws, per chain and
       pooled, labelled as unconverged draws, not a posterior (amended 2026-12-14: was an
       11-point profile from θ̂) → T1 — verify by recomputing the quantiles straight from the
       `.nc` with the h5py loaders in `array/probe3_criteria.py` and matching to 1e-12.
-- [ ] 4.3 Put Argus, Discovery-OU and the published amplitude in one convention (the
+      _(done: two-sided pivot pooled 5/50/95 % −6.147/−5.893/−5.685, chain medians −5.957 to
+      −5.863; probe3_criteria recompute differs by 0.0; `results/stat/amplitude/amplitude.json`)_
+- [x] 4.3 Put Argus, Discovery-OU and the published amplitude in one convention (the
       library pivot is two-sided: add log10 2 for one-sided) → T1 — verify by the
       conversion reproducing the parent's N2 numbers.
-- [ ] 4.4 Diagnostic only: lnL(Argus) on ~2000 Discovery OU-14 v3 draws, the spread of the
+      _(done: N2 reproduced to 8.9e-16 dex; one-sided PSD at 1/(5 yr), 5/50/95 %: Argus
+      −5.845/−5.592/−5.384, Discovery-OU v3 ε = 0 −5.806/−5.570/−5.371, published
+      −6.037/−5.787/−5.565; the ranges overlap; `results/stat/amplitude/NOTE.md`)_
+- [x] 4.4 Diagnostic only: lnL(Argus) on ~2000 Discovery OU-14 v3 draws, the spread of the
       difference and what it tracks → F6 — verify by the parameter mapping round-tripping
       5 draws through both parameterisations to 1e-10, and by the output directory being
       read by no other task.
+      _(done: round trip 5.3e-15; Δ sd 3.54 nat over 2000 draws, tracked by J1705−1903's
+      red noise (Spearman ρ 0.81, R² 0.64); `results/stat/amplitude/diag_discovery/`)_
 
 ### Phase S — Speed track (time-boxed: 3 weeks, 100 A100-h, benchmarks only)
 
