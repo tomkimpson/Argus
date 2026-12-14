@@ -461,7 +461,7 @@ are evaluated.
       ± 2.0e-4 (floor), null mean −0.040, sd 3.178, z = 6.96; ensemble 2 (seed 20261214,
       max match 0.17 rule) p = 2.0e-4 ± 2.0e-4 (floor), null mean 0.022, sd 3.157,
       z = 6.98; |Δp| = 0; null KS p = 0.51; `results/stat/null/headline.json`)_
-- [x] 3.2 Simulator for the compressed layout at a given θ (amended 2026-12-14: was "at θ̂"),
+- [ ] 3.2 Simulator for the compressed layout at a given θ (amended 2026-12-14: was "at θ̂"),
       redrawing the remainder accumulators as well as the scalars (see §9) → F3 — verify,
       at each of 3 probe draws, by (i) the mean parameter gradient of lnL at that θ over 50
       simulated data sets being zero within 3 Monte Carlo standard errors
@@ -474,13 +474,6 @@ are evaluated.
       (ii) the normalised innovations having variance 1 within 2 %, (iii) no real-data array
       being read on the simulated path, and (iv) the ε-score S(θ; Γ) at the simulating θ
       having mean zero, |t| ≤ 4.7, for Γ_HD and one scramble (added 2026-12-14).
-      _(done: option A, `stat/sim/simulate.py`; at draws (0,0), (1,50), (3,99): (i) pass,
-      max |t| 301.9 / 4.29 / 72.4, the 3 coordinates over 4.7 (log10 γp of J0509+0856,
-      J1802−2124, J0610−2100) within their arithmetic floors (|mean| 2.9e-17 ≤ 1.4e-16,
-      3.6e-6 ≤ 6.6e-5, 6.5e-7 ≤ 3.6e-6 nat/dex); (ii) innovation variance 1.0008, 1.0030,
-      1.0014; (iii) NaN-poisoned y, b₀, c₀ give a bit-identical simulation; (iv) ε-score t
-      for Γ_HD −1.82, −1.02, 0.57 and for a scramble 0.03, 0.39, −1.85;
-      `results/stat/null/sim_verify.json`, `check_i_2026-12-14.md`)_
 - [ ] 3.3 200 CURN simulations (no cross-correlation), each at a seeded random probe draw
       and scored with Ḡ over the 400 draws (G at every draw saved per simulation); no refits
       (amended 2026-12-14) → F3 — verify by V3.
