@@ -101,9 +101,11 @@ own constant, so only the spread of Δ means anything. Sources: `diag_discovery/
   J1022+1001 σp (0.14) and the GW pivot (0.12). Discovery's lnL is not among the top 10.
 - J1705−1903 and J1012+5307 are two of the four pulsars compressed with epoch cells
   (`results/c1/epoch_rule.json`); J1903+0327 is a third. J1705−1903's red noise sits near
-  the top of the γp box (draw median log10 γp −4.8 against a −4 ceiling), so it is white-like
-  at high frequency, where Discovery's 30-mode truncation and the compression could both
-  differ from Argus's full-band model. Which of the two causes it is not diagnosed here.
+  the top of the γp box (draw median log10 γp −4.8 against a −4 ceiling), so it is flat
+  (white-like) across the sampled band. There, Discovery's Fourier truncation (100
+  per-pulsar red-noise modes and 14 common modes in this run, `resolved_config.ini`) and
+  Argus's epoch-cell compression could both differ from Argus's full-band model. Which of
+  the two causes it is not diagnosed here.
 
 ## Compute
 
