@@ -451,7 +451,7 @@ converged. See §12.)_
 `workflows/ng15_nb/data/scrambles/` (a second, separately named ensemble)
 **Done when:** F1's p is reported at its resolution, V3 and V4 are evaluated, and K3 and K4
 are evaluated.
-**PR:** #NEWPR (3.1, 3.5); #142 open for 3.2–3.4
+**PR:** #143 (3.1, 3.5); #142 open for 3.2–3.4
 
 - [x] 3.1 Headline: S̄(Γ_HD) from the pooled-mean G of the 400 draws against ≥ 5000
       scrambles, one-sided p with binomial uncertainty → F1, T1 — verify by rescoring Ḡ with a second,
