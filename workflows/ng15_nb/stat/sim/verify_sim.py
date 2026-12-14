@@ -41,6 +41,75 @@ T_MAX, VAR_TOL = 4.7, 0.02
 SEED = 20261214
 
 
+def diagnostics(kf, fns, p, Y, B0, C0, worst, hd, scr0, worst_mean, n_rep=5):
+    """Reported, not gated (added after check (i) failed on flat γp directions, 2026-12-14).
+
+    - the ε-score S(θ; Γ) = Σ G (Γ − I) at the simulating θ on the CURN data sets: its
+      mean is zero in exact arithmetic for Γ_HD and for a scramble (the quantity F3 uses);
+    - the worst parameter's gradient under mathematically identical evaluations of lnL on
+      the first `n_rep` data sets: another checkpoint segment/chunk (64/4 for 128/8), and
+      the timing-model shift y → y + mβ, b₀ → b₀ + A₀β, c₀ → c₀ + 2βᵀb₀ + βᵀA₀β (lnL is
+      invariant under the diffuse prior), β ~ N(0, I) in the compression's unit basis.
+      If these move the gradient by about the observed mean, the offset is the filter's
+      floating-point floor in that direction, not the simulator.
+    """
+    import union
+
+    G = np.concatenate(
+        [np.asarray(fns["G"](p[None], y, b, c)) for y, b, c in zip(Y, B0, C0)]
+    )
+    S = og.score(G, [hd, scr0])
+    n = len(G)
+    eps = {
+        lab: {
+            "mean": float(S[:, j].mean()),
+            "sd": float(S[:, j].std(ddof=1)),
+            "t": float(S[:, j].mean() / S[:, j].std(ddof=1) * np.sqrt(n)),
+        }
+        for j, lab in enumerate(("hd", "scramble"))
+    }
+    base = kf.inp
+    A0 = base["accum0"][0]
+    m = base["obs"]["m"]
+
+    def lnl(q, y, b0, c0, seg, ch):
+        return union.array_loglike_sparse(
+            q, sm.sim_inputs(base, y, b0, c0), segment=seg, chunk=ch
+        )
+
+    g_ref = jax.jit(jax.grad(lambda q, y, b0, c0: lnl(q, y, b0, c0, 128, 8)))
+    g_seg = jax.jit(jax.grad(lambda q, y, b0, c0: lnl(q, y, b0, c0, 64, 4)))
+    v_ref = jax.jit(lambda q, y, b0, c0: lnl(q, y, b0, c0, 128, 8))
+    rng = np.random.default_rng(5)
+    reps = []
+    for i in range(n_rep):
+        y, b0, c0 = Y[i], B0[i], C0[i]
+        beta = jnp.asarray(rng.standard_normal((A0.shape[0], 1)))
+        y2 = y + (m @ beta)[:, 0]
+        b2 = b0 + A0 @ beta
+        c2 = c0 + 2.0 * (beta.T @ b0)[0, 0] + (beta.T @ A0 @ beta)[0, 0]
+        a, s_, t_ = (
+            float(g_ref(p, y, b0, c0)[worst]),
+            float(g_seg(p, y, b0, c0)[worst]),
+            float(g_ref(p, y2, b2, c2)[worst]),
+        )
+        reps.append(
+            {
+                "grad": a,
+                "seg64_minus_ref": s_ - a,
+                "beta_shift_minus_ref": t_ - a,
+                "lnL_beta_shift_minus_ref": float(
+                    v_ref(p, y2, b2, c2) - v_ref(p, y, b0, c0)
+                ),
+            }
+        )
+    return {
+        "eps_score_at_sim_theta": eps,
+        "worst_param_observed_mean": float(worst_mean),
+        "worst_param_identical_evaluations": reps,
+    }
+
+
 def main():
     import common
 
@@ -69,6 +138,13 @@ def main():
         and all(np.all(np.isfinite(np.asarray(u))) for u in a)
     )
 
+    scr0 = np.asarray(
+        og.load_script("sky_scrambles").build_orf(
+            *og.load_script("sky_scrambles").random_sky_positions(
+                kf.Npsr, np.random.default_rng(1)
+            )
+        )
+    )
     rows = []
     for c, d in DRAWS:
         p = jnp.asarray(P[c, d])
@@ -105,6 +181,7 @@ def main():
             / kf.n_obs
         )
         worst = int(np.argmax(np.abs(t)))
+        diag = diagnostics(kf, fns, p, Y, B0, C0, worst, hd, scr0, mean[worst])
         rows.append(
             {
                 "draw": [c, d],
@@ -121,7 +198,10 @@ def main():
                 "innov_var_hd_reported": float(var_hd.mean()),
                 "sim_s": t_sim,
                 "pgrad_s_per_sim": t_grad / N_SIM,
+                "diagnostics_reported_only": diag,
                 "t": t.tolist(),
+                "grad_mean": mean.tolist(),
+                "grad_sd": sd.tolist(),
             }
         )
         print(json.dumps({k: v for k, v in rows[-1].items() if k != "t"}), flush=True)
