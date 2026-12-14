@@ -1,11 +1,12 @@
 #!/usr/bin/env python
-"""Tasks 3.3 / 3.4 readout: V3 (calibration) and V4 (power) from the 400 simulations.
+"""Tasks 3.3 / 3.4 readout: V3 (calibration) and V4 (power) from the CURN and HD simulations.
 
     python workflows/ng15_nb/stat/sim/null_readout.py [--sims <out-root>]
 
 Reads every `<out-root>/{curn,hd}/sim_<i>.npz` written by `sim_job.py` (default: this
 checkout's gitignored `outputs/stat/null/`) and checks:
-- completeness: 200 CURN and 200 HD archives, indices 0–199, each with the seed
+- completeness: 1000 CURN (extended from 200, §12 2026-12-15 (h)) and 200 HD archives,
+  indices from 0, each with the seed
   [20261215, kind, i], the hash-checked draws and scramble archives, and a git commit whose
   simulation code is identical to every other's (`git diff` on the code the job imports);
 - integrity: every stored Ḡ equals the mean of its stored 400 G, and every stored score is
@@ -35,7 +36,7 @@ import opening_readout  # noqa: E402
 import orf_gradient as og  # noqa: E402
 import sim_job  # noqa: E402
 
-N_PER_KIND = 200
+N_PER_KIND = {"curn": 1000, "hd": 200}  # CURN extended 2026-12-15 (§12 (h))
 FAR_RANGE = (0.02, 0.09)
 KS_MIN = 0.01
 POWER_MEDIAN_MAX = 0.05
@@ -57,9 +58,9 @@ def code_identical(a, b):
     return r.returncode == 0
 
 
-def load_kind(root, kind, orfs, hd, draws_sha, scr_sha):
+def load_kind(root, kind, n, orfs, hd, draws_sha, scr_sha):
     rows = []
-    for i in range(N_PER_KIND):
+    for i in range(n):
         f = root / kind / f"sim_{i:03d}.npz"
         if not f.exists():
             raise SystemExit(f"missing {f}")
@@ -111,7 +112,9 @@ def main():
     _, extras = og.load_draws()
     obs = opening_readout.significance(G4.reshape(-1, *G4.shape[2:]).mean(0), hd, orfs)
     kinds = {
-        k: load_kind(args.sims, k, orfs, hd, extras["sha256"], scr["sha256"])
+        k: load_kind(
+            args.sims, k, N_PER_KIND[k], orfs, hd, extras["sha256"], scr["sha256"]
+        )
         for k in ("curn", "hd")
     }
 
