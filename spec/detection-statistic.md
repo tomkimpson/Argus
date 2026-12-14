@@ -451,7 +451,7 @@ converged. See §12.)_
 `workflows/ng15_nb/data/scrambles/` (a second, separately named ensemble)
 **Done when:** F1's p is reported at its resolution, V3 and V4 are evaluated, and K3 and K4
 are evaluated.
-**PR:** _not started_
+**PR:** #NEWPR (3.1, 3.5); #142 open for 3.2–3.4
 
 - [x] 3.1 Headline: S̄(Γ_HD) from the pooled-mean G of the 400 draws against ≥ 5000
       scrambles, one-sided p with binomial uncertainty → F1, T1 — verify by rescoring Ḡ with a second,
@@ -460,7 +460,9 @@ are evaluated.
       _(done: S̄ = 22.068; ensemble 1 (seed 20261120) reproduces Phase 1 exactly, p = 2.0e-4
       ± 2.0e-4 (floor), null mean −0.040, sd 3.178, z = 6.96; ensemble 2 (seed 20261214,
       max match 0.17 rule) p = 2.0e-4 ± 2.0e-4 (floor), null mean 0.022, sd 3.157,
-      z = 6.98; |Δp| = 0; null KS p = 0.51; `results/stat/null/headline.json`)_
+      z = 6.98; |Δp| = 0, which is vacuous here because both p sit at the floor; the
+      informative agreement is z 6.96 against 6.98 and null KS p = 0.51;
+      `results/stat/null/headline.json`)_
 - [ ] 3.2 Simulator for the compressed layout at a given θ (amended 2026-12-14: was "at θ̂"),
       redrawing the remainder accumulators as well as the scalars (see §9) → F3 — verify,
       at each of 3 probe draws, by (i) the mean parameter gradient of lnL at that θ over 50
@@ -469,7 +471,7 @@ are evaluated.
       family-wise bound over the 136 × 3 = 408 tests; 3 SE would fail a correct simulator
       ≈ 82 % of the time; a coordinate also passes if |mean| is within its arithmetic floor,
       the largest difference between mathematically identical evaluations of the gradient:
-      batched against unbatched, checkpoint segment 64 against 128 — amended 2026-12-14
+      batched against unbatched, checkpoint segment 64 against 128 (all at C = I) — amended 2026-12-14
       after (i) failed on γp·T ≪ 1 coordinates, `results/stat/null/check_i_2026-12-14.md`),
       (ii) the normalised innovations having variance 1 within 2 %, (iii) no real-data array
       being read on the simulated path, and (iv) the ε-score S(θ; Γ) at the simulating θ
@@ -563,13 +565,19 @@ To be specified when reached. The introduction and abstract come last.
 
 ## 12. Amendment log
 
+### 2026-12-14 (f) — Check (i) floor mismeasured; Phase 3 split
+
+**Trigger:** the PR #142 review found that `arithmetic_floor` evaluated its unbatched gradients at Γ_HD and the batched ones at C = I, so the floor measured the HD–CURN model gap, not rounding. The (i) pass is withdrawn and 3.2 is unticked. The 400-simulation array (job 23319410) had already been submitted from 00eb54e; its scoring (Ḡ, S̄, significance) does not depend on the floor, and check (iv) still passes (|t| ≤ 1.85).
+**Decision (Tom):** let the array run; merge 3.1 and 3.5 now; decide (i) when the C = I rerun (job 23320015) reports; 3.2–3.4 follow in PR #142.
+**Rejected:** cancelling the array before investigating the J1802 γp bias; relaxing (i) for the flat-γp coordinates.
+
 ### 2026-12-14 (e) — Check (i) floor and ε-score check; Phase 4 closed
 
 **Trigger:** task 3.2's check (i) failed: max |t| 301.9, 4.29 and 72.4 at the three draws,
 all in γp or σp of pulsars with γp·T ≪ 1, where lnL is nearly flat. There the score's sd
-across simulations (≈ 1e-7 nat/dex) is far below the gap between mathematically identical
-evaluations (batched against unbatched ≈ 6e-5), so the check measures float64 rounding
-(`results/stat/null/check_i_2026-12-14.md`). Checks (ii) and (iii) pass, and the ε-score
+across simulations (≈ 1e-7 nat/dex) is below the 64-vs-128 checkpoint-segment gap in some
+coordinates; the batched-vs-unbatched figure first quoted (≈ 6e-5) compared Γ_HD with C = I
+and is withdrawn (PR #142 review) (`results/stat/null/check_i_2026-12-14.md`). Checks (ii) and (iii) pass, and the ε-score
 that F3 uses has zero mean (|t| ≤ 1.85 for Γ_HD and a scramble).
 **Change (user decision, 2026-12-14):** a coordinate in (i) also passes within its
 measured arithmetic floor, and a new check (iv) gates the ε-score at |t| ≤ 4.7. The
