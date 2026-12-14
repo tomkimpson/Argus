@@ -250,9 +250,9 @@ model, independently of any Fourier-basis pipeline.
 | F2 | S and p at each optimum and across the 400 Argus draws | The detection does not depend on the noise point: across the plausible optima and the four chain means the statistic stays within K1/K2's stability bound (a span of at most 1 in z = (S − null mean)/null sd), with the per-draw spread shown as a band. ⚠️ DRAFT — revise after K2 (§12 2026-12-14 (c)): the near-best optimiser end points span 2.50 in z (1.39 without single3), so this bound does not hold across them | main §4 | Phases 1, 2 |
 | F3 | Scramble p-values on simulated data, without and with HD correlations | With no correlations the p-values are uniform (false-alarm rate 2–9 % at nominal 5 %); with HD at each draw's amplitude the median p is ≤ 0.05 _(amended 2026-12-14)_ | main §3 | Phase 3 |
 | F4 | The draw-averaged S̄ _(amended 2026-12-14)_ recomputed on the data truncated to increasing time spans | The statistic grows with the data span as a real background should | main §4 | Phase 5 |
-| T1 | p (Argus draw-averaged, with the near-best optimiser end points as a range), NANOGrav's optimal-statistic and Bayes-factor p; common amplitude from Argus (5/50/95 % over the 400 draws, not a posterior) _(amended 2026-12-14)_, Discovery-OU and published; Discovery-OU and published lnB as reference rows | Argus's draw range of the amplitude overlaps the published interval _(amended 2026-12-14)_, and its significance is of the same order as NANOGrav's scramble p = 1.6 × 10⁻³ | main §5 | Phases 3, 4 |
+| T1 | p (Argus draw-averaged, with the near-best optimiser end points as a range), NANOGrav's optimal-statistic and Bayes-factor p; common amplitude from Argus (5/50/95 % over the 400 draws, not a posterior) _(amended 2026-12-14)_, Discovery-OU and published; Discovery-OU and published lnB as reference rows | Argus's draw range of the amplitude overlaps the published interval _(amended 2026-12-14)_ (at 1/(5 yr), one-sided log10 PSD: Argus 5–95 % [−5.845, −5.384] against published 90 % [−6.037, −5.565]; Argus draws are ε = 0, the published fit is HD; PR #141), and its significance is of the same order as NANOGrav's scramble p = 1.6 × 10⁻³ | main §5 | Phases 3, 4 |
 | F5 | Pair scores Gᵢⱼ binned by angular separation, with the HD curve | The pairs that drive S follow the Hellings–Downs pattern in sign | appendix A | Phase 3 |
-| F6 | lnL(Argus) − lnL(Discovery-OU) on Discovery draws | The two likelihoods differ by a spread of X nats, tracked by Y (diagnostic only) | appendix B | Phase 4 |
+| F6 | lnL(Argus) − lnL(Discovery-OU) on Discovery draws | On 2000 Discovery OU-14 v3 draws the two likelihoods differ by a spread of 3.5 nats (sd), tracked by J1705−1903's red-noise parameters (Spearman ρ 0.81, R² 0.64), an epoch-cell pulsar with a flat red spectrum (diagnostic only; filled 2026-12-14, PR #141) | appendix B | Phase 4 |
 | N1, N2, F4-parent | Compression accuracy, kernel systematic, per-pulsar PSD scatter (parent §6) | As in the parent | appendix C | done (parent Phases 1–3) |
 | N3 | Cost per gradient before and after each speed lever | A full time-domain posterior costs Z A100-h per rung; lever W gives a factor V | appendix D, cited in §6 | Phase S |
 
@@ -467,8 +467,13 @@ are evaluated.
       simulated data sets being zero within 3 Monte Carlo standard errors
       in every parameter (amended 2026-12-14: "within" means |t| ≤ 4.7, the two-sided 1 %
       family-wise bound over the 136 × 3 = 408 tests; 3 SE would fail a correct simulator
-      ≈ 82 % of the time), (ii) the normalised innovations having variance 1 within 2 %, and
-      (iii) no real-data array being read on the simulated path.
+      ≈ 82 % of the time; a coordinate also passes if |mean| is within its arithmetic floor,
+      the largest difference between mathematically identical evaluations of the gradient:
+      batched against unbatched, checkpoint segment 64 against 128 — amended 2026-12-14
+      after (i) failed on γp·T ≪ 1 coordinates, `results/stat/null/check_i_2026-12-14.md`),
+      (ii) the normalised innovations having variance 1 within 2 %, (iii) no real-data array
+      being read on the simulated path, and (iv) the ε-score S(θ; Γ) at the simulating θ
+      having mean zero, |t| ≤ 4.7, for Γ_HD and one scramble (added 2026-12-14).
 - [ ] 3.3 200 CURN simulations (no cross-correlation), each at a seeded random probe draw
       and scored with Ḡ over the 400 draws (G at every draw saved per simulation); no refits
       (amended 2026-12-14) → F3 — verify by V3.
@@ -557,6 +562,21 @@ points are in the §6 draft flag.
 To be specified when reached. The introduction and abstract come last.
 
 ## 12. Amendment log
+
+### 2026-12-14 (e) — Check (i) floor and ε-score check; Phase 4 closed
+
+**Trigger:** task 3.2's check (i) failed: max |t| 301.9, 4.29 and 72.4 at the three draws,
+all in γp or σp of pulsars with γp·T ≪ 1, where lnL is nearly flat. There the score's sd
+across simulations (≈ 1e-7 nat/dex) is far below the gap between mathematically identical
+evaluations (batched against unbatched ≈ 6e-5), so the check measures float64 rounding
+(`results/stat/null/check_i_2026-12-14.md`). Checks (ii) and (iii) pass, and the ε-score
+that F3 uses has zero mean (|t| ≤ 1.85 for Γ_HD and a scramble).
+**Change (user decision, 2026-12-14):** a coordinate in (i) also passes within its
+measured arithmetic floor, and a new check (iv) gates the ε-score at |t| ≤ 4.7. The
+simulator is unchanged. Separately, Phase 4 closed with PR #141 (1023f77): T1's amplitude
+convention is the parent's N2 one-sided PSD at 1/(5 yr); the Argus draw range overlaps the
+published interval; F6's placeholders are filled (3.5 nat, J1705−1903).
+**Sections touched:** §6 (T1, F6), §11 (3.2), §12
 
 ### 2026-12-14 (d) — Phase 3 simulator design and check (i)'s threshold
 
