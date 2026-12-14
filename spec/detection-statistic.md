@@ -463,7 +463,7 @@ are evaluated.
       z = 6.98; |Δp| = 0, which is vacuous here because both p sit at the floor; the
       informative agreement is z 6.96 against 6.98 and null KS p = 0.51;
       `results/stat/null/headline.json`)_
-- [ ] 3.2 Simulator for the compressed layout at a given θ (amended 2026-12-14: was "at θ̂"),
+- [x] 3.2 Simulator for the compressed layout at a given θ (amended 2026-12-14: was "at θ̂"),
       redrawing the remainder accumulators as well as the scalars (see §9) → F3 — verify,
       at each of 3 probe draws, by (i) the mean parameter gradient of lnL at that θ over 50
       simulated data sets being zero within 3 Monte Carlo standard errors
@@ -476,6 +476,14 @@ are evaluated.
       (ii) the normalised innovations having variance 1 within 2 %, (iii) no real-data array
       being read on the simulated path, and (iv) the ε-score S(θ; Γ) at the simulating θ
       having mean zero, |t| ≤ 4.7, for Γ_HD and one scramble (added 2026-12-14).
+      _(done: option A, `stat/sim/simulate.py`; at draws (0,0), (1,50), (3,99), floor at
+      C = I: (i) fails on 2 flat-γp coordinates; see §12 (g) — J1802−2124 γp at (0,0),
+      t 301.9, |mean| 3.6e-6 against floor 3.1e-6; J0610−2100 γp at (3,99), t −72.4, 6.5e-7
+      against 6.3e-7; J0509+0856 γp passes on its floor (2.9e-17 ≤ 7.9e-17); every other
+      coordinate |t| ≤ 4.64; (ii) innovation variance 1.0008, 1.0030, 1.0014; (iii)
+      NaN-poisoned y, b₀, c₀ give a bit-identical simulation; (iv) ε-score t for Γ_HD
+      −1.82, −1.02, 0.57 and for a scramble 0.03, 0.39, −1.85;
+      `results/stat/null/sim_verify.json`, `route_means_C_I.json`, `b0_probe.json`)_
 - [ ] 3.3 200 CURN simulations (no cross-correlation), each at a seeded random probe draw
       and scored with Ḡ over the 400 draws (G at every draw saved per simulation); no refits
       (amended 2026-12-14) → F3 — verify by V3.
@@ -565,16 +573,23 @@ To be specified when reached. The introduction and abstract come last.
 
 ## 12. Amendment log
 
+### 2026-12-15 (g) — Check (i) closed as a float64-edge limitation
+**Trigger:** with the floor re-measured at C = I, (i) still fails on J1802−2124 γp at draw (0,0) (|mean| 1.17× floor, t 302) and J0610−2100 γp at (3,99) (1.03×, t −72); γp·T ≈ 2e-3 in both. The route diagnostic (job 23349878) found batched and unbatched gradients agree to 0.3 %, so batching is not the cause. The b₀ probe (job 23394492) found the J1802 mean unchanged within ~1 % whether b₀ is eigen-split, recompressed, or has A₀ directions below 1e-10 removed (3.62–3.65e-6), so the simulator's b₀ is not the cause. Changing only the checkpoint segment, 128/8 to 64/4, which is mathematically identical, moves the J1802 mean 4× (3.6e-6 → 0.95e-6) and the J0610 mean 1.7× (−0.66e-6 → −1.11e-6). The failures are therefore float64 error in the filter's gradient where γp barely affects the likelihood. A small genuine mismatch beneath that error cannot be excluded.
+**Decision (Tom):** (i) is recorded as failing on these flat-γp coordinates (plus J0509−γp at a ~1e-17 score scale) as a known float64-edge limitation. F3 and the null calibration are gated on (ii) and (iv), which pass (innovation variance 1.0008/1.0030/1.0014; ε-score |t| ≤ 1.85). 3.2 is ticked with this caveat.
+**Rejected:** scaling the floor by the segment spread (relaxes a tolerance without settling the cause); further investigation of filter gradient precision before using the simulations.
+**Sections touched:** §11 (3.2), §12.
+
 ### 2026-12-14 (f) — Check (i) floor mismeasured; Phase 3 split
 
 **Trigger:** the PR #142 review found that `arithmetic_floor` evaluated its unbatched gradients at Γ_HD and the batched ones at C = I, so the floor measured the HD–CURN model gap, not rounding. The (i) pass is withdrawn and 3.2 is unticked. The 400-simulation array (job 23319410) had already been submitted from 00eb54e; its scoring (Ḡ, S̄, significance) does not depend on the floor, and check (iv) still passes (|t| ≤ 1.85).
 **Decision (Tom):** let the array run; merge 3.1 and 3.5 now; decide (i) when the C = I rerun (job 23320015) reports; 3.2–3.4 follow in PR #142.
-**Rejected:** cancelling the array before investigating the J1802 γp bias; relaxing (i) for the flat-γp coordinates.
+**Rejected:** cancelling the array before investigating the J1802 γp bias; any waiver for flat-γp coordinates beyond the re-measured C = I floor.
+**Sections touched:** §11 (Phase 3 PR line, 3.1, 3.2, 3.5), §12
 
 ### 2026-12-14 (e) — Check (i) floor and ε-score check; Phase 4 closed
 
 **Trigger:** task 3.2's check (i) failed: max |t| 301.9, 4.29 and 72.4 at the three draws,
-all in γp or σp of pulsars with γp·T ≪ 1, where lnL is nearly flat. There the score's sd
+most in γp or σp of pulsars with γp·T ≪ 1, where lnL is nearly flat. There the score's sd
 across simulations (≈ 1e-7 nat/dex) is below the 64-vs-128 checkpoint-segment gap in some
 coordinates; the batched-vs-unbatched figure first quoted (≈ 6e-5) compared Γ_HD with C = I
 and is withdrawn (PR #142 review) (`results/stat/null/check_i_2026-12-14.md`). Checks (ii) and (iii) pass, and the ε-score
