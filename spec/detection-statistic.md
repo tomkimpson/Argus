@@ -487,8 +487,11 @@ are evaluated.
 - [ ] 3.3 200 CURN simulations (no cross-correlation), each at a seeded random probe draw
       and scored with Ḡ over the 400 draws (G at every draw saved per simulation); no refits
       (amended 2026-12-14) → F3 — verify by V3.
-- [ ] 3.4 200 simulations with HD correlations, each at a seeded random probe draw and that
+- [x] 3.4 200 simulations with HD correlations, each at a seeded random probe draw and that
       draw's amplitude, scored as in 3.3 (amended 2026-12-14) → F3 — verify by V4.
+      _(done: V4 passes, median p 8.0e-4 over 200 HD simulations, 85.5 % at p ≤ 0.05, 42 %
+      at the floor; z 5/50/95 % 0.81/4.02/9.20; optimistic while K3 fires (3.3);
+      `results/stat/null/null_readout.json`)_
 - [x] 3.5 Pair scores binned by angular separation → F5 — verify by the binned values
       summing back to S to 1e-10.
       _(done: 2211 pairs of the symmetrised Ḡ in 15 equal-count bins sum to S̄ within
