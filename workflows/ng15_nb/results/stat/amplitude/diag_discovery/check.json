@@ -1,0 +1,69 @@
+{
+  "spec": "spec/detection-statistic.md task 4.4 (F6, diagnostic only)",
+  "mode": "check",
+  "git_sha": "1f307e990daf5fe2c2c6d9a4c4688f89751fe2b0",
+  "device": "cuda:0",
+  "discovery": {
+    "path": "/fred/oz022/tkimpson/Argus/workflows/ng15_nb/outputs/ng15nb_ou14_v3_eps000/samples.nc",
+    "sha256": "d66ddc697da27246ecaed7cf64561ac07696a67175607b738cc895125813d49c",
+    "thin": 2
+  },
+  "mapping": {
+    "round_trip_draws": [
+      [
+        0,
+        0
+      ],
+      [
+        1,
+        250
+      ],
+      [
+        2,
+        499
+      ],
+      [
+        3,
+        123
+      ],
+      [
+        0,
+        777
+      ]
+    ],
+    "round_trip_max_abs": {
+      "discovery_argus_discovery": 5.329070518200751e-15,
+      "argus_discovery_argus": 0.0
+    },
+    "tolerance": 1e-10,
+    "round_trip_pass": true,
+    "derived_log10_ha_vs_stored_gw_log10_ha_max_abs": 0.0,
+    "pulsar_order_matches_common": true
+  },
+  "argus_probe_draws_vs_stored": {
+    "draws": [
+      [
+        0,
+        0
+      ],
+      [
+        1,
+        50
+      ],
+      [
+        3,
+        99
+      ]
+    ],
+    "max_abs_diff": 1.5292316675186157e-06,
+    "first_call_s": 8.709078888990916
+  },
+  "first_batch_compile_plus_run_s": 8.623491132981144,
+  "batch_steady_s": 3.5762355710030533,
+  "first_batch": {
+    "n": 32,
+    "delta_sd": 2.927352391904027,
+    "lnL_discovery_sd": 5.294846537877977,
+    "lnL_argus_sd": 6.0389547811519035
+  }
+}

@@ -212,7 +212,9 @@ Inputs, environments, seeds, provenance and pinning are the parent's (§5). Addi
   - Phase 4: no profile; task 4.4's ≈ 2000 Discovery-draw evaluations ≈ 1 A100-h. Budget
     5 A100-h, was 40. _(amended 2026-12-14)_
   - Phase S: 100 A100-h (fixed).
-  - Total ≈ 245 A100-h (230 confirmed 2026-11-26; +15 for Phase 2 on 2026-12-01). The parent's 1000 A100-h budget predates the three probes, whose
+  - Total ≈ 268 A100-h: Phase 1 10, Phase 2 ≈ 103, Phase 3 50, Phase 4 5, Phase S 100
+    (230 confirmed 2026-11-26; +15 for Phase 2 on 2026-12-01; +58 Phase 2 and −35 Phase 4 on
+    2026-12-13/14, not re-confirmed by the user). The parent's 1000 A100-h budget predates the three probes, whose
     spend has not been totalled here. The user confirms the new total before Phase 2.
 - **GPUs:** A100 only (`--partition=milan-gpu --gres=gpu:a100:N`). Readouts that take more
   than a minute run on SLURM, not the login node.
@@ -417,7 +419,7 @@ uncertainties, V1 and V2 pass, and K1 is evaluated in writing.
 **Done when:** ≥ 8 of 32 starts converge, the optima and their S and p are tabulated, and
 K2 is evaluated. _(Closed 2026-12-14 by K2 firing, not by this condition: 4 of 32
 converged. See §12.)_
-**PR:** #140
+**PR:** #140 (merged c26aac7; K2 fired)
 
 - [x] 2.1 Optimiser driver over the v3 box at ε = 0, vmapped over 32 starts drawn from the
       prior box, Argus's own single-pulsar posteriors and the v3 probe draws; convergence
@@ -482,21 +484,28 @@ are evaluated.
 **Touches:** `workflows/ng15_nb/stat/amplitude/`, `workflows/ng15_nb/results/stat/amplitude/`
 **Done when:** T1's amplitude row is filled for Argus, Discovery-OU and the published
 value in one convention, and the overlap is stated.
-**PR:** _not started_
+**PR:** #141
 
 - [x] 4.1 Decide the interval definition (§9) and record it in §12 → T1 — verify by the
       user's approval of the entry. _(done 2026-12-14: draw quantiles, §12)_
-- [ ] 4.2 The pivot amplitude's 5/50/95 % over the 400 v3 probe draws, per chain and
+- [x] 4.2 The pivot amplitude's 5/50/95 % over the 400 v3 probe draws, per chain and
       pooled, labelled as unconverged draws, not a posterior (amended 2026-12-14: was an
       11-point profile from θ̂) → T1 — verify by recomputing the quantiles straight from the
       `.nc` with the h5py loaders in `array/probe3_criteria.py` and matching to 1e-12.
-- [ ] 4.3 Put Argus, Discovery-OU and the published amplitude in one convention (the
+      _(done: two-sided pivot pooled 5/50/95 % −6.147/−5.893/−5.685, chain medians −5.957 to
+      −5.863; probe3_criteria recompute differs by 0.0; `results/stat/amplitude/amplitude.json`)_
+- [x] 4.3 Put Argus, Discovery-OU and the published amplitude in one convention (the
       library pivot is two-sided: add log10 2 for one-sided) → T1 — verify by the
       conversion reproducing the parent's N2 numbers.
-- [ ] 4.4 Diagnostic only: lnL(Argus) on ~2000 Discovery OU-14 v3 draws, the spread of the
+      _(done: N2 reproduced to 8.9e-16 dex; one-sided PSD at 1/(5 yr), 5/50/95 %: Argus
+      −5.845/−5.592/−5.384, Discovery-OU v3 ε = 0 −5.806/−5.570/−5.371, published
+      −6.037/−5.787/−5.565; the ranges overlap; `results/stat/amplitude/NOTE.md`)_
+- [x] 4.4 Diagnostic only: lnL(Argus) on ~2000 Discovery OU-14 v3 draws, the spread of the
       difference and what it tracks → F6 — verify by the parameter mapping round-tripping
       5 draws through both parameterisations to 1e-10, and by the output directory being
       read by no other task.
+      _(done: round trip 5.3e-15; Δ sd 3.54 nat over 2000 draws, tracked by J1705−1903's
+      red noise (Spearman ρ 0.81, R² 0.64); `results/stat/amplitude/diag_discovery/`)_
 
 ### Phase S — Speed track (time-boxed: 3 weeks, 100 A100-h, benchmarks only)
 
@@ -584,7 +593,7 @@ state, the same test also passes single4 (the best) and box6, giving 6 of 32 —
 (PR #140 review; the user kept 4 of 32 as the record, 2026-12-14). The five end points within
 3 nat of the best were still active when the run stopped (`max_iter` is the label for active
 starts) and have z 5.06, 5.43, 3.25 (single3, common process off), 4.36 and 5.75. That is a
-span of 2.50, or 1.39 without single3. Their S values (10.7, 14.5, 0.0, 4.8, 14.9) all fall below the 5–95 % band
+span of 2.50, or 1.39 without single3. Their S values (10.7, 14.4, 0.0, 4.8, 14.9) all fall below the 5–95 % band
 of the per-draw S (15.7–28.4), which is the §10 risk "a maximum-likelihood noise point
 overfits". About 3.8 of the 25 A100-h were used.
 **Change:** the user switched the headline to the draw-averaged statistic (D2's
