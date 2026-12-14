@@ -79,11 +79,11 @@ def arithmetic_floor(kf, p, Y, B0, C0, g_batched):
     import union
 
     base = kf.inp
+    eye = jnp.eye(kf.Npsr, dtype=jnp.float64)  # C = I, as `fns["pgrad"]` evaluates
 
     def lnl(q, y, b0, c0, seg, ch):
-        return union.array_loglike_sparse(
-            q, sm.sim_inputs(base, y, b0, c0), segment=seg, chunk=ch
-        )
+        inp = dict(sm.sim_inputs(base, y, b0, c0), orf=eye)
+        return union.array_loglike_sparse(q, inp, segment=seg, chunk=ch)
 
     g_ref = jax.jit(jax.grad(lambda q, y, b0, c0: lnl(q, y, b0, c0, 128, 8)))
     g_seg = jax.jit(jax.grad(lambda q, y, b0, c0: lnl(q, y, b0, c0, 64, 4)))
