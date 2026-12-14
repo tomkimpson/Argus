@@ -32,8 +32,9 @@ def simulate_and_grad(name, c, d, nsim, out):
     import jax
     import jax.numpy as jnp
 
+    import orf_gradient as og  # puts single_psr/ (common) on sys.path
+
     import common
-    import orf_gradient as og
     import simulate as sm
     import union
 
