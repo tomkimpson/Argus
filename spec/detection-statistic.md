@@ -484,7 +484,7 @@ are evaluated.
 **Touches:** `workflows/ng15_nb/stat/amplitude/`, `workflows/ng15_nb/results/stat/amplitude/`
 **Done when:** T1's amplitude row is filled for Argus, Discovery-OU and the published
 value in one convention, and the overlap is stated.
-**PR:** _not started_
+**PR:** #141
 
 - [x] 4.1 Decide the interval definition (§9) and record it in §12 → T1 — verify by the
       user's approval of the entry. _(done 2026-12-14: draw quantiles, §12)_
