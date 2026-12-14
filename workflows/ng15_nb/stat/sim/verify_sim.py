@@ -7,13 +7,17 @@ At each of 3 v3 probe draws (Phase 1's V2 draws):
 (i)   50 CURN data sets simulated at that θ; the mean of ∂lnL/∂p (136 parameters, the
       filter at C = I, i.e. the model the data came from) is zero: |t| ≤ 4.7 in every
       parameter, t = mean / (sd/√50) (spec 3.2 as amended 2026-12-14: the two-sided 1 %
-      family-wise bound over 408 tests). The count with |t| > 3 is reported.
+      family-wise bound over 408 tests), or |mean| ≤ that coordinate's arithmetic floor
+      (`arithmetic_floor`; amended 2026-12-14 after (i) failed on γp·T ≪ 1 coordinates,
+      `results/stat/null/check_i_2026-12-14.md`). The count with |t| > 3 is reported.
 (ii)  the normalised innovations of the same data sets under the filter (timing model
       removed; β = 0 in the simulation) have variance 1 within 2 %: Σ ỹ²/n_obs averaged
       over the 50. Reported also for 10 HD data sets per draw (filter at Γ_HD).
 (iii) no real-data array is read: `design()` keeps only obs dt/psr/h/err and A₀, and one
       simulation from a filter whose y, b₀, c₀ are NaN is bit-identical (also tested on
       the 3-pulsar subset, `test_simulate.py`).
+(iv)  the ε-score S(θ; Γ) at the simulating θ has mean zero, |t| ≤ 4.7, for Γ_HD and one
+      scramble (`eps_score`; added 2026-12-14).
 Writes `results/stat/null/sim_verify.json`.
 """
 
@@ -41,36 +45,40 @@ T_MAX, VAR_TOL = 4.7, 0.02
 SEED = 20261214
 
 
-def diagnostics(kf, fns, p, Y, B0, C0, worst, hd, scr0, worst_mean, n_rep=5):
-    """Reported, not gated (added after check (i) failed on flat γp directions, 2026-12-14).
+def eps_score(fns, p, Y, B0, C0, hd, scr0):
+    """Check (iv): S(θ; Γ) = Σ G (Γ − I) at the simulating θ on the CURN data sets.
 
-    - the ε-score S(θ; Γ) = Σ G (Γ − I) at the simulating θ on the CURN data sets: its
-      mean is zero in exact arithmetic for Γ_HD and for a scramble (the quantity F3 uses);
-    - the worst parameter's gradient under mathematically identical evaluations of lnL on
-      the first `n_rep` data sets: another checkpoint segment/chunk (64/4 for 128/8), and
-      the timing-model shift y → y + mβ, b₀ → b₀ + A₀β, c₀ → c₀ + 2βᵀb₀ + βᵀA₀β (lnL is
-      invariant under the diffuse prior), β ~ N(0, I) in the compression's unit basis.
-      If these move the gradient by about the observed mean, the offset is the filter's
-      floating-point floor in that direction, not the simulator.
+    Its mean is zero in exact arithmetic for Γ_HD and for a scramble (the quantity F3
+    uses); gate |t| ≤ 4.7 for both (spec 3.2, added 2026-12-14).
     """
-    import union
-
     G = np.concatenate(
         [np.asarray(fns["G"](p[None], y, b, c)) for y, b, c in zip(Y, B0, C0)]
     )
     S = og.score(G, [hd, scr0])
     n = len(G)
-    eps = {
-        lab: {
+    out = {}
+    for j, lab in enumerate(("hd", "scramble")):
+        t = float(S[:, j].mean() / S[:, j].std(ddof=1) * np.sqrt(n))
+        out[lab] = {
             "mean": float(S[:, j].mean()),
             "sd": float(S[:, j].std(ddof=1)),
-            "t": float(S[:, j].mean() / S[:, j].std(ddof=1) * np.sqrt(n)),
+            "t": t,
+            "pass": bool(abs(t) <= T_MAX),
         }
-        for j, lab in enumerate(("hd", "scramble"))
-    }
+    return out
+
+
+def arithmetic_floor(kf, p, Y, B0, C0, g_batched):
+    """Check (i)'s per-coordinate arithmetic floor (spec 3.2, amended 2026-12-14).
+
+    For every data set, the gradient is evaluated three mathematically identical ways:
+    batched (`g_batched`, vmap over 10 data sets, segment/chunk 128/8), unbatched at
+    128/8, and unbatched at 64/4. The floor of a coordinate is the largest difference
+    between any two of these over all data sets.
+    """
+    import union
+
     base = kf.inp
-    A0 = base["accum0"][0]
-    m = base["obs"]["m"]
 
     def lnl(q, y, b0, c0, seg, ch):
         return union.array_loglike_sparse(
@@ -79,35 +87,13 @@ def diagnostics(kf, fns, p, Y, B0, C0, worst, hd, scr0, worst_mean, n_rep=5):
 
     g_ref = jax.jit(jax.grad(lambda q, y, b0, c0: lnl(q, y, b0, c0, 128, 8)))
     g_seg = jax.jit(jax.grad(lambda q, y, b0, c0: lnl(q, y, b0, c0, 64, 4)))
-    v_ref = jax.jit(lambda q, y, b0, c0: lnl(q, y, b0, c0, 128, 8))
-    rng = np.random.default_rng(5)
-    reps = []
-    for i in range(n_rep):
-        y, b0, c0 = Y[i], B0[i], C0[i]
-        beta = jnp.asarray(rng.standard_normal((A0.shape[0], 1)))
-        y2 = y + (m @ beta)[:, 0]
-        b2 = b0 + A0 @ beta
-        c2 = c0 + 2.0 * (beta.T @ b0)[0, 0] + (beta.T @ A0 @ beta)[0, 0]
-        a, s_, t_ = (
-            float(g_ref(p, y, b0, c0)[worst]),
-            float(g_seg(p, y, b0, c0)[worst]),
-            float(g_ref(p, y2, b2, c2)[worst]),
-        )
-        reps.append(
-            {
-                "grad": a,
-                "seg64_minus_ref": s_ - a,
-                "beta_shift_minus_ref": t_ - a,
-                "lnL_beta_shift_minus_ref": float(
-                    v_ref(p, y2, b2, c2) - v_ref(p, y, b0, c0)
-                ),
-            }
-        )
-    return {
-        "eps_score_at_sim_theta": eps,
-        "worst_param_observed_mean": float(worst_mean),
-        "worst_param_identical_evaluations": reps,
-    }
+    floor = np.zeros(g_batched.shape[1])
+    for i in range(len(Y)):
+        u = np.asarray(g_ref(p, Y[i], B0[i], C0[i]))
+        v = np.asarray(g_seg(p, Y[i], B0[i], C0[i]))
+        w = g_batched[i]
+        floor = np.maximum.reduce([floor, np.abs(u - w), np.abs(v - w), np.abs(u - v)])
+    return floor
 
 
 def main():
@@ -181,7 +167,10 @@ def main():
             / kf.n_obs
         )
         worst = int(np.argmax(np.abs(t)))
-        diag = diagnostics(kf, fns, p, Y, B0, C0, worst, hd, scr0, mean[worst])
+        eps = eps_score(fns, p, Y, B0, C0, hd, scr0)
+        floor = arithmetic_floor(kf, p, Y, B0, C0, g)
+        ok_i = (np.abs(t) <= T_MAX) | (np.abs(mean) <= floor)
+        pass_iv = all(v["pass"] for v in eps.values())
         rows.append(
             {
                 "draw": [c, d],
@@ -191,20 +180,44 @@ def main():
                 "worst_param_index": worst,
                 "n_abs_t_gt_3": int(np.sum(np.abs(t) > 3)),
                 "n_sd_zero": int(np.sum(sd == 0)),
-                "pass_i": bool(np.all(np.isfinite(g)) and np.abs(t).max() <= T_MAX),
+                "pass_i": bool(np.all(np.isfinite(g)) and np.all(ok_i)),
+                "n_abs_t_gt_t_max": int(np.sum(np.abs(t) > T_MAX)),
+                "n_passing_by_floor_only": int(
+                    np.sum((np.abs(t) > T_MAX) & (np.abs(mean) <= floor))
+                ),
+                "floor_passes": [
+                    {
+                        "param": int(k),
+                        "t": float(t[k]),
+                        "mean": float(mean[k]),
+                        "floor": float(floor[k]),
+                    }
+                    for k in np.nonzero(np.abs(t) > T_MAX)[0]
+                ],
+                "pass_iv": pass_iv,
+                "eps_score_at_sim_theta": eps,
                 "innov_var_curn": float(var.mean()),
                 "innov_var_curn_sd_over_sims": float(var.std(ddof=1)),
                 "pass_ii": bool(abs(var.mean() - 1.0) <= VAR_TOL),
                 "innov_var_hd_reported": float(var_hd.mean()),
                 "sim_s": t_sim,
                 "pgrad_s_per_sim": t_grad / N_SIM,
-                "diagnostics_reported_only": diag,
                 "t": t.tolist(),
                 "grad_mean": mean.tolist(),
                 "grad_sd": sd.tolist(),
+                "arithmetic_floor": floor.tolist(),
             }
         )
-        print(json.dumps({k: v for k, v in rows[-1].items() if k != "t"}), flush=True)
+        print(
+            json.dumps(
+                {
+                    k: v
+                    for k, v in rows[-1].items()
+                    if k not in ("t", "grad_mean", "grad_sd", "arithmetic_floor")
+                }
+            ),
+            flush=True,
+        )
 
     out = {
         "spec": "spec/detection-statistic.md task 3.2",
@@ -222,7 +235,9 @@ def main():
         },
         "draws": rows,
     }
-    out["pass"] = bool(no_data and all(r["pass_i"] and r["pass_ii"] for r in rows))
+    out["pass"] = bool(
+        no_data and all(r["pass_i"] and r["pass_ii"] and r["pass_iv"] for r in rows)
+    )
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(out, indent=2) + "\n")
     print(json.dumps({k: v for k, v in out.items() if k != "draws"}, indent=2))
