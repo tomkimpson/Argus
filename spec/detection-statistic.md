@@ -208,13 +208,14 @@ Inputs, environments, seeds, provenance and pinning are the parent's (§5). Addi
     2026-12-01), now ≈ 103 A100-h: ≈ 78 spent by the first run plus a 25 A100-h capped
     rerun (amended 2026-12-13).
   - Phase 3: 400 simulations × G at all 400 draws (0.56 s per draw batched, measured in
-    Phase 1) ≈ 25 A100-h, no refits. Budget 50 A100-h. _(amended 2026-12-14)_
+    Phase 1) ≈ 25 A100-h, no refits. Budget 50 A100-h. _(amended 2026-12-14)_ Extended
+    2026-12-15 (§12 (h)): 800 more CURN simulations, about 52 A100-h, so Phase 3 ≈ 80 A100-h.
   - Phase 4: no profile; task 4.4's ≈ 2000 Discovery-draw evaluations ≈ 1 A100-h. Budget
     5 A100-h, was 40. _(amended 2026-12-14)_
   - Phase S: 100 A100-h (fixed).
-  - Total ≈ 268 A100-h: Phase 1 10, Phase 2 ≈ 103, Phase 3 50, Phase 4 5, Phase S 100
+  - Total ≈ 298 A100-h: Phase 1 10, Phase 2 ≈ 103, Phase 3 ≈ 80, Phase 4 5, Phase S 100
     (230 confirmed 2026-11-26; +15 for Phase 2 on 2026-12-01; +58 Phase 2 and −35 Phase 4 on
-    2026-12-13/14, not re-confirmed by the user). The parent's 1000 A100-h budget predates the three probes, whose
+    2026-12-13/14, not re-confirmed by the user; +30 Phase 3 on 2026-12-15, §12 (h)). The parent's 1000 A100-h budget predates the three probes, whose
     spend has not been totalled here. The user confirms the new total before Phase 2.
 - **GPUs:** A100 only (`--partition=milan-gpu --gres=gpu:a100:N`). Readouts that take more
   than a minute run on SLURM, not the login node.
@@ -305,6 +306,7 @@ Plus:
   nothing at fixed noise. Stop; the fallback is a null built from the V3 simulations at the
   draws (amended 2026-12-14), which
   the user must approve because it makes the significance model-dependent.
+  _(Fired 2026-12-15; the simulation null was adopted with the user; see §12 (h).)_
 - **K4 (Phase 3). The claim is not reached.** The headline p (draw-averaged, amended 2026-12-14) is > 5 × 10⁻³. Report the
   achieved p honestly and return to the user. V4's measured power says whether the shortfall
   is the method or the data.
@@ -575,6 +577,12 @@ points are in the §6 draft flag.
 To be specified when reached. The introduction and abstract come last.
 
 ## 12. Amendment log
+
+### 2026-12-15 (h) — K3 fired; the simulation null is adopted
+**Trigger:** on the 200 CURN simulations (3.3) the scramble null's false-alarm rate is 10.0 % at nominal 5 % (20/200; gate 2–9 %) and 5.0 % at nominal 1 %; KS p 0.024. The CURN scramble z has sd 1.27, so the scramble null is about 27 % too narrow and the headline scramble p (2.0e-4, z 6.96) is overstated. Under K3's fallback, the null built from the CURN simulations, 1 of 200 exceeds the observed S̄ = 22.07: p = 2/201 = 0.00995 (z 3.84). N = 200 cannot resolve K4's p ≤ 5e-3. The HD power check (3.4) passes (median p 8.0e-4).
+**Decision (Tom):** the simulation null is adopted as the headline null, which makes the significance model-dependent; the paper says so. CURN simulations are extended from 200 to 1000 (about 52 A100-h, taking Phase 3 to about 80 A100-h against its 50) so K4 can be resolved. A CPU diagnostic of why the scramble null under-disperses on CURN runs in parallel, for the paper's explanation. The scramble result is kept as a secondary, labelled miscalibrated by K3.
+**Rejected:** reporting p ≈ 0.01 at N = 200; a calibrated or studentised scramble (changes the statistic).
+**Sections touched:** §5 (Phase 3 compute), §8 (K3), §12.
 
 ### 2026-12-15 (g) — Check (i) closed as a float64-edge limitation
 **Trigger:** with the floor re-measured at C = I, (i) still fails on J1802−2124 γp at draw (0,0) (|mean| 1.17× floor, t 302) and J0610−2100 γp at (3,99) (1.03×, t −72); γp·T ≈ 2e-3 in both. The route diagnostic (job 23349878) found batched and unbatched gradients agree to 0.3 %, so batching is not the cause. The b₀ probe (job 23394492) found the J1802 mean unchanged within ~1 % whether b₀ is eigen-split, recompressed, or has A₀ directions below 1e-10 removed (3.62–3.65e-6), so the simulator's b₀ is not the cause. Changing only the checkpoint segment, 128/8 to 64/4, which is mathematically identical, moves the J1802 mean 4× (3.6e-6 → 0.95e-6) and the J0610 mean 1.7× (−0.66e-6 → −1.11e-6). The failures are therefore float64 error in the filter's gradient where γp barely affects the likelihood. A small genuine mismatch beneath that error cannot be excluded.
