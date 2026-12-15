@@ -1,7 +1,7 @@
 # Spec: A one-pass state-space detection statistic for the SGWB on NANOGrav 15-yr data
 
 **Status:** draft
-**Created:** 2026-11-19  ·  **Last amended:** 2026-12-14 (K2 fired; headline switched to the draw-averaged statistic; Phases 3–4 re-anchored)
+**Created:** 2026-11-19  ·  **Last amended:** 2026-12-15 (K3 fired; the simulation null is the headline null, p = 3.0 × 10⁻³; K4 not fired)
 **Parent spec:** [`spec/spec.md`](spec.md). This spec replaces the parent's Phases 5–7 and
 its headline claim (§1, K0(b)). The parent's Phases 0–4, its data, compression and reference
 sections (§3 A1–A5, C1–C4; §4 D1–D3, D5; §5 inputs and environments) and its non-goals (§7)
@@ -10,6 +10,8 @@ are inherited and not restated.
 ## 1. The claim
 
 > ⚠️ DRAFT — revise after K2 (§12 2026-12-14 (c)): this still describes a single fixed noise point; the headline is now the draw-averaged statistic.
+>
+> ⚠️ DRAFT — revise after K3 (§12 2026-12-15 (h), (i)): the sky-scramble null is not calibrated on this array. The headline is now the CURN-simulation null, p = 3.0 × 10⁻³ (95 % interval 2.4 × 10⁻⁴–7.2 × 10⁻³), which is model-dependent. The resolution floor in the last paragraph is now 1/1001 from 1000 simulations, not the 5000-scramble floor.
 
 > A time-domain state-space (Kalman-filter) likelihood, evaluated at a single best-fit noise
 > model on the NANOGrav 15-yr narrowband data set (67 pulsars), yields a correlation
@@ -223,6 +225,8 @@ Inputs, environments, seeds, provenance and pinning are the parent's (§5). Addi
 ## 6. The paper
 
 > ⚠️ DRAFT — revise after K2 (§12 2026-12-14 (c)): "at a fixed noise model" is stale; the headline is now the draw-averaged statistic.
+>
+> ⚠️ DRAFT — revise after K3 (§12 2026-12-15 (h), (i)): "a sky-scramble p ≤ 5 × 10⁻³" in the Contribution, "the null is calibrated" in Story item 3 and "against the scramble null" in Story item 4 are stale. The headline null is the CURN simulations (p = 3.0 × 10⁻³), and the scramble null is shown to be too narrow on this array.
 
 **Contribution.** A Kalman-filter likelihood detects Hellings–Downs correlations in the
 NANOGrav 15-yr data at a sky-scramble p ≤ 5 × 10⁻³ using one filter pass at a fixed noise
@@ -247,7 +251,7 @@ model, independently of any Fourier-basis pipeline.
 
 | ID | Shows | Caption claim it must support | Where | Produced in |
 |----|-------|-------------------------------|-------|-------------|
-| F1 | Scramble-null histogram of the draw-averaged S̄, observed value marked _(amended 2026-12-14)_ | Null histogram of the draw-averaged S̄ from 1000 CURN simulations at the probe draws, observed value marked: the observed S̄ = 22.07 is reached by 2 of 1000 (p = 3.0 × 10⁻³, 95 % interval 2.4 × 10⁻⁴–7.2 × 10⁻³; z = 3.8). The sky-scramble null (p = 2.0 × 10⁻⁴, z = 7.0) is shown as a secondary and is too narrow by a factor 1.27 in sd on this array (K3). _(amended 2026-12-15, §12 (i))_ | main §4 | Phase 3 |
+| F1 | Simulation-null (1000 CURN) histogram of the draw-averaged S̄, with the scramble null as a secondary, observed value marked _(amended 2026-12-15)_ | Null histogram of the draw-averaged S̄ from 1000 CURN simulations at the probe draws, observed value marked: the observed S̄ = 22.07 is reached by 2 of 1000 (p = 3.0 × 10⁻³, 95 % interval 2.4 × 10⁻⁴–7.2 × 10⁻³; one-sided Gaussian-equivalent z ≈ 2.7). The sky-scramble null (p = 2.0 × 10⁻⁴, the floor of 5000 scrambles) is shown as a secondary and is too narrow by a factor 1.27 in sd on this array (K3). _(amended 2026-12-15, §12 (i), (j))_ | main §4 | Phase 3 |
 | F2 | S and p at each optimum and across the 400 Argus draws | The detection does not depend on the noise point: across the plausible optima and the four chain means the statistic stays within K1/K2's stability bound (a span of at most 1 in z = (S − null mean)/null sd), with the per-draw spread shown as a band. ⚠️ DRAFT — revise after K2 (§12 2026-12-14 (c)): the near-best optimiser end points span 2.50 in z (1.39 without single3), so this bound does not hold across them | main §4 | Phases 1, 2 |
 | F3 | Scramble p-values on simulated data, without and with HD correlations | Scramble p-values on simulated data. With no correlations (1000 CURN simulations) the p-values are not uniform: the false-alarm rate is 10.3 % at nominal 5 % and 3.6 % at 1 %, because Γ_HD on NG15's clustered sky has 1.46 × the power of an isotropic scramble. With HD at each draw's amplitude (200 simulations) the median p is 8.0 × 10⁻⁴. _(amended 2026-12-15, §12 (i))_ | main §3 | Phase 3 |
 | F4 | The draw-averaged S̄ _(amended 2026-12-14)_ recomputed on the data truncated to increasing time spans | The statistic grows with the data span as a real background should | main §4 | Phase 5 |
@@ -587,8 +591,14 @@ To be specified when reached. The introduction and abstract come last.
 
 ## 12. Amendment log
 
+### 2026-12-15 (j) — F1's z replaced; stale claim text flagged after K3
+**Trigger:** the PR #142 review noted that F1's "z = 3.8" is the distance of S̄ from the CURN mean in units of the CURN sd. The CURN tail is heavier than Gaussian, so it overstates the significance: the one-sided Gaussian-equivalent of p = 3.0 × 10⁻³ is z ≈ 2.7 (2.4–3.5 across the 95 % interval). §1 and §6 still claimed a calibrated sky-scramble null at p ≤ 5 × 10⁻³.
+**Decision (Tom):** F1 quotes p with its interval and the Gaussian-equivalent z ≈ 2.7, not 3.8. The scramble secondary is quoted by its p alone. §1 and §6 carry a "⚠️ DRAFT — revise after K3" marker; they are rewritten when the paper is drafted. F1's Shows column now names the simulation null. Wording fixes: (f) points to (g) for the outcome; (g) states that J0509+0856 γp passes on its floor, as the 3.2 tick says; (i)'s variance budget is labelled as from the first 200 simulations.
+**Rejected:** quoting both z values in the caption; keeping z = 3.8.
+**Sections touched:** header, §1, §6 (Contribution, F1), §12 (f), (g), (i).
+
 ### 2026-12-15 (i) — K4 resolved under the simulation null; F1 and F3 re-captioned
-**Trigger:** 1000 CURN simulations (jobs 23319410, 23437517). 2 of 1000 reach the observed S̄ = 22.07 (23.97, 24.76), so p_sim = 3/1001 = 3.0e-3 (z 3.77); 95 % Clopper–Pearson interval 2.4e-4–7.2e-3. K3 is confirmed on all 1000: false-alarm rate 10.3 % at nominal 5 % and 3.6 % at 1 %, KS p 2.3e-5, scramble z sd 1.275. The scramble null is too narrow because Γ_HD on NG15's clustered sky has 1.46× the mean square of an isotropic scramble, and the high-variance pairs align with it (×1.12), predicting a variance ratio of 1.63 against the observed 1.60.
+**Trigger:** 1000 CURN simulations (jobs 23319410, 23437517). 2 of 1000 reach the observed S̄ = 22.07 (23.97, 24.76), so p_sim = 3/1001 = 3.0e-3 (z 3.77); 95 % Clopper–Pearson interval 2.4e-4–7.2e-3. K3 is confirmed on all 1000: false-alarm rate 10.3 % at nominal 5 % and 3.6 % at 1 %, KS p 2.3e-5, scramble z sd 1.275. The scramble null is too narrow because Γ_HD on NG15's clustered sky has 1.46× the mean square of an isotropic scramble, and the high-variance pairs align with it (×1.12), predicting a variance ratio of 1.63 against the observed 1.60 (both on the first 200 simulations).
 **Decision (Tom):** K4 is judged on the point estimate and is not fired; the paper quotes p with its Monte Carlo interval and says the interval's upper end exceeds 5e-3. F1 now headlines the simulation null, with the scramble null as a labelled secondary. F3 becomes a calibration figure showing the scramble null's false-alarm rate on this array.
 **Rejected:** extending CURN to 3000–5000 simulations (about 130–260 A100-h); declaring K4 fired on the interval's upper bound.
 **Sections touched:** §6 (F1, F3), §8 (K4), §11 (3.3, 3.6, Phase 3 PR line), §12.
@@ -601,7 +611,7 @@ To be specified when reached. The introduction and abstract come last.
 
 ### 2026-12-15 (g) — Check (i) closed as a float64-edge limitation
 **Trigger:** with the floor re-measured at C = I, (i) still fails on J1802−2124 γp at draw (0,0) (|mean| 1.17× floor, t 302) and J0610−2100 γp at (3,99) (1.03×, t −72); γp·T ≈ 2e-3 in both. The route diagnostic (job 23349878) found batched and unbatched gradients agree to 0.3 %, so batching is not the cause. The b₀ probe (job 23394492) found the J1802 mean unchanged within ~1 % whether b₀ is eigen-split, recompressed, or has A₀ directions below 1e-10 removed (3.62–3.65e-6), so the simulator's b₀ is not the cause. Changing only the checkpoint segment, 128/8 to 64/4, which is mathematically identical, moves the J1802 mean 4× (3.6e-6 → 0.95e-6) and the J0610 mean 1.7× (−0.66e-6 → −1.11e-6). The failures are therefore float64 error in the filter's gradient where γp barely affects the likelihood. A small genuine mismatch beneath that error cannot be excluded.
-**Decision (Tom):** (i) is recorded as failing on these flat-γp coordinates (plus J0509−γp at a ~1e-17 score scale) as a known float64-edge limitation. F3 and the null calibration are gated on (ii) and (iv), which pass (innovation variance 1.0008/1.0030/1.0014; ε-score |t| ≤ 1.85). 3.2 is ticked with this caveat.
+**Decision (Tom):** (i) is recorded as failing on these flat-γp coordinates (J0509+0856 γp, at a ~1e-17 score scale, passes on its floor) as a known float64-edge limitation. F3 and the null calibration are gated on (ii) and (iv), which pass (innovation variance 1.0008/1.0030/1.0014; ε-score |t| ≤ 1.85). 3.2 is ticked with this caveat.
 **Rejected:** scaling the floor by the segment spread (relaxes a tolerance without settling the cause); further investigation of filter gradient precision before using the simulations.
 **Sections touched:** §11 (3.2), §12.
 
@@ -611,6 +621,7 @@ To be specified when reached. The introduction and abstract come last.
 **Decision (Tom):** let the array run; merge 3.1 and 3.5 now; decide (i) when the C = I rerun (job 23320015) reports; 3.2–3.4 follow in PR #142.
 **Rejected:** cancelling the array before investigating the J1802 γp bias; any waiver for flat-γp coordinates beyond the re-measured C = I floor.
 **Sections touched:** §11 (Phase 3 PR line, 3.1, 3.2, 3.5), §12
+**Outcome:** check (i) was settled in (g).
 
 ### 2026-12-14 (e) — Check (i) floor and ε-score check; Phase 4 closed
 
