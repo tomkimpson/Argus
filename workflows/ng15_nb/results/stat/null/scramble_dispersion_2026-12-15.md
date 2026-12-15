@@ -59,8 +59,11 @@ Reading:
   correlation".** But its null distribution of S is narrower than S's sampling distribution
   under CURN, by the factor √1.60 = 1.27 in sd. The main reason is that NG15's clustered
   sky gives Γ_HD 1.46× the power of an isotropic scramble.
-- The excess is a property of the array's sky geometry, not of the data or the simulator. It
-  would affect a scramble null for this statistic on any array with this sky clustering.
+- The main factor, 1.46, is a property of the array's sky geometry alone. It would affect a
+  scramble null for this statistic on any array with this sky clustering.
+- The ×1.12 alignment factor depends on the pair-score variances, so on the data model and
+  the simulator. It was fitted on the same 200 simulations it explains; the PR #142 review
+  re-estimated it on all 1000 as 1.15 (5–95 % 1.135–1.166), with total ratio 1.61.
   The match < 0.17 selection does not restore the power: the selected scrambles still sit
   at the isotropic 1/48.
 - This supports adopting the simulation null (§12 (h)). It also suggests that a
