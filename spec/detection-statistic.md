@@ -208,13 +208,14 @@ Inputs, environments, seeds, provenance and pinning are the parent's (§5). Addi
     2026-12-01), now ≈ 103 A100-h: ≈ 78 spent by the first run plus a 25 A100-h capped
     rerun (amended 2026-12-13).
   - Phase 3: 400 simulations × G at all 400 draws (0.56 s per draw batched, measured in
-    Phase 1) ≈ 25 A100-h, no refits. Budget 50 A100-h. _(amended 2026-12-14)_
+    Phase 1) ≈ 25 A100-h, no refits. Budget 50 A100-h. _(amended 2026-12-14)_ Extended
+    2026-12-15 (§12 (h)): 800 more CURN simulations, about 52 A100-h, so Phase 3 ≈ 80 A100-h.
   - Phase 4: no profile; task 4.4's ≈ 2000 Discovery-draw evaluations ≈ 1 A100-h. Budget
     5 A100-h, was 40. _(amended 2026-12-14)_
   - Phase S: 100 A100-h (fixed).
-  - Total ≈ 268 A100-h: Phase 1 10, Phase 2 ≈ 103, Phase 3 50, Phase 4 5, Phase S 100
+  - Total ≈ 298 A100-h: Phase 1 10, Phase 2 ≈ 103, Phase 3 ≈ 80, Phase 4 5, Phase S 100
     (230 confirmed 2026-11-26; +15 for Phase 2 on 2026-12-01; +58 Phase 2 and −35 Phase 4 on
-    2026-12-13/14, not re-confirmed by the user). The parent's 1000 A100-h budget predates the three probes, whose
+    2026-12-13/14, not re-confirmed by the user; +30 Phase 3 on 2026-12-15, §12 (h)). The parent's 1000 A100-h budget predates the three probes, whose
     spend has not been totalled here. The user confirms the new total before Phase 2.
 - **GPUs:** A100 only (`--partition=milan-gpu --gres=gpu:a100:N`). Readouts that take more
   than a minute run on SLURM, not the login node.
@@ -246,9 +247,9 @@ model, independently of any Fourier-basis pipeline.
 
 | ID | Shows | Caption claim it must support | Where | Produced in |
 |----|-------|-------------------------------|-------|-------------|
-| F1 | Scramble-null histogram of the draw-averaged S̄, observed value marked _(amended 2026-12-14)_ | The true sky geometry beats all but a fraction p ≤ 5 × 10⁻³ of ≥ 5000 scrambles | main §4 | Phase 3 |
+| F1 | Scramble-null histogram of the draw-averaged S̄, observed value marked _(amended 2026-12-14)_ | Null histogram of the draw-averaged S̄ from 1000 CURN simulations at the probe draws, observed value marked: the observed S̄ = 22.07 is reached by 2 of 1000 (p = 3.0 × 10⁻³, 95 % interval 2.4 × 10⁻⁴–7.2 × 10⁻³; z = 3.8). The sky-scramble null (p = 2.0 × 10⁻⁴, z = 7.0) is shown as a secondary and is too narrow by a factor 1.27 in sd on this array (K3). _(amended 2026-12-15, §12 (i))_ | main §4 | Phase 3 |
 | F2 | S and p at each optimum and across the 400 Argus draws | The detection does not depend on the noise point: across the plausible optima and the four chain means the statistic stays within K1/K2's stability bound (a span of at most 1 in z = (S − null mean)/null sd), with the per-draw spread shown as a band. ⚠️ DRAFT — revise after K2 (§12 2026-12-14 (c)): the near-best optimiser end points span 2.50 in z (1.39 without single3), so this bound does not hold across them | main §4 | Phases 1, 2 |
-| F3 | Scramble p-values on simulated data, without and with HD correlations | With no correlations the p-values are uniform (false-alarm rate 2–9 % at nominal 5 %); with HD at each draw's amplitude the median p is ≤ 0.05 _(amended 2026-12-14)_ | main §3 | Phase 3 |
+| F3 | Scramble p-values on simulated data, without and with HD correlations | Scramble p-values on simulated data. With no correlations (1000 CURN simulations) the p-values are not uniform: the false-alarm rate is 10.3 % at nominal 5 % and 3.6 % at 1 %, because Γ_HD on NG15's clustered sky has 1.46 × the power of an isotropic scramble. With HD at each draw's amplitude (200 simulations) the median p is 8.0 × 10⁻⁴. _(amended 2026-12-15, §12 (i))_ | main §3 | Phase 3 |
 | F4 | The draw-averaged S̄ _(amended 2026-12-14)_ recomputed on the data truncated to increasing time spans | The statistic grows with the data span as a real background should | main §4 | Phase 5 |
 | T1 | p (Argus draw-averaged, with the near-best optimiser end points as a range), NANOGrav's optimal-statistic and Bayes-factor p; common amplitude from Argus (5/50/95 % over the 400 draws, not a posterior) _(amended 2026-12-14)_, Discovery-OU and published; Discovery-OU and published lnB as reference rows | Argus's draw range of the amplitude overlaps the published interval _(amended 2026-12-14)_ (at 1/(5 yr), one-sided log10 PSD: Argus 5–95 % [−5.845, −5.384] against published 90 % [−6.037, −5.565]; Argus draws are ε = 0, the published fit is HD; PR #141), and its significance is of the same order as NANOGrav's scramble p = 1.6 × 10⁻³ | main §5 | Phases 3, 4 |
 | F5 | Pair scores Gᵢⱼ binned by angular separation, with the HD curve | The pairs that drive S follow the Hellings–Downs pattern in sign | appendix A | Phase 3 |
@@ -305,9 +306,11 @@ Plus:
   nothing at fixed noise. Stop; the fallback is a null built from the V3 simulations at the
   draws (amended 2026-12-14), which
   the user must approve because it makes the significance model-dependent.
+  _(Fired 2026-12-15; the simulation null was adopted with the user; see §12 (h).)_
 - **K4 (Phase 3). The claim is not reached.** The headline p (draw-averaged, amended 2026-12-14) is > 5 × 10⁻³. Report the
   achieved p honestly and return to the user. V4's measured power says whether the shortfall
   is the method or the data.
+  _(Not fired 2026-12-15 on the point estimate p_sim = 3.0e-3 under the simulation null; 95 % Monte Carlo interval 2.4e-4–7.2e-3; see §12 (i).)_
 - **K5 (Phase S). The time box.** The track closes at 3 weeks or 100 A100-h, whichever
   comes first. Below a 30× gain in per-chain value-plus-gradient, the Argus Bayes factor
   stays out of scope. At or above it, the user decides whether to reopen the ladder.
@@ -451,7 +454,7 @@ converged. See §12.)_
 `workflows/ng15_nb/data/scrambles/` (a second, separately named ensemble)
 **Done when:** F1's p is reported at its resolution, V3 and V4 are evaluated, and K3 and K4
 are evaluated.
-**PR:** #143 (3.1, 3.5); #142 open for 3.2–3.4
+**PR:** #143 (3.1, 3.5); #142 (3.2–3.4, 3.6; K3 fired 2026-12-15, simulation null adopted)
 
 - [x] 3.1 Headline: S̄(Γ_HD) from the pooled-mean G of the 400 draws against ≥ 5000
       scrambles, one-sided p with binomial uncertainty → F1, T1 — verify by rescoring Ḡ with a second,
@@ -463,7 +466,7 @@ are evaluated.
       z = 6.98; |Δp| = 0, which is vacuous here because both p sit at the floor; the
       informative agreement is z 6.96 against 6.98 and null KS p = 0.51;
       `results/stat/null/headline.json`)_
-- [ ] 3.2 Simulator for the compressed layout at a given θ (amended 2026-12-14: was "at θ̂"),
+- [x] 3.2 Simulator for the compressed layout at a given θ (amended 2026-12-14: was "at θ̂"),
       redrawing the remainder accumulators as well as the scalars (see §9) → F3 — verify,
       at each of 3 probe draws, by (i) the mean parameter gradient of lnL at that θ over 50
       simulated data sets being zero within 3 Monte Carlo standard errors
@@ -476,19 +479,38 @@ are evaluated.
       (ii) the normalised innovations having variance 1 within 2 %, (iii) no real-data array
       being read on the simulated path, and (iv) the ε-score S(θ; Γ) at the simulating θ
       having mean zero, |t| ≤ 4.7, for Γ_HD and one scramble (added 2026-12-14).
-- [ ] 3.3 200 CURN simulations (no cross-correlation), each at a seeded random probe draw
+      _(done: option A, `stat/sim/simulate.py`; at draws (0,0), (1,50), (3,99), floor at
+      C = I: (i) fails on 2 flat-γp coordinates; see §12 (g) — J1802−2124 γp at (0,0),
+      t 301.9, |mean| 3.6e-6 against floor 3.1e-6; J0610−2100 γp at (3,99), t −72.4, 6.5e-7
+      against 6.3e-7; J0509+0856 γp passes on its floor (2.9e-17 ≤ 7.9e-17); every other
+      coordinate |t| ≤ 4.64; (ii) innovation variance 1.0008, 1.0030, 1.0014; (iii)
+      NaN-poisoned y, b₀, c₀ give a bit-identical simulation; (iv) ε-score t for Γ_HD
+      −1.82, −1.02, 0.57 and for a scramble 0.03, 0.39, −1.85;
+      `results/stat/null/sim_verify.json`, `route_means_C_I.json`, `b0_probe.json`)_
+- [x] 3.3 200 CURN simulations (no cross-correlation), each at a seeded random probe draw
       and scored with Ḡ over the 400 draws (G at every draw saved per simulation); no refits
       (amended 2026-12-14) → F3 — verify by V3.
-- [ ] 3.4 200 simulations with HD correlations, each at a seeded random probe draw and that
+      _(done, V3 failed and K3 fired, see §12 (h); extended to 1000 CURN simulations:
+      false-alarm rate 10.3 % at nominal 5 % (103/1000; gate 2–9 %), 3.6 % at 1 %, KS p
+      2.3e-5, scramble z sd 1.275; the cause is the true sky's Γ_HD power, 1.46× an
+      isotropic scramble's (`scramble_dispersion_2026-12-15.md`);
+      `results/stat/null/null_readout.json`, `F3_draft.png`)_
+- [x] 3.4 200 simulations with HD correlations, each at a seeded random probe draw and that
       draw's amplitude, scored as in 3.3 (amended 2026-12-14) → F3 — verify by V4.
+      _(done: V4 passes, median p 8.0e-4 over 200 HD simulations, 85.5 % at p ≤ 0.05, 42 %
+      at the floor; z 5/50/95 % 0.81/4.02/9.20; optimistic while K3 fires (3.3);
+      `results/stat/null/null_readout.json`)_
 - [x] 3.5 Pair scores binned by angular separation → F5 — verify by the binned values
       summing back to S to 1e-10.
       _(done: 2211 pairs of the symmetrised Ḡ in 15 equal-count bins sum to S̄ within
       3.6e-15; reported only: binned mean pair score has HD's sign in 11 of 15 bins, the
       four misses within 0.71 se of zero; `results/stat/null/pair_scores.json`, draft
       `F5_draft.png`)_
-- [ ] 3.6 Evaluate K3 and K4 → §4 text — verify by a dated results note quoting every
+- [x] 3.6 Evaluate K3 and K4 → §4 text — verify by a dated results note quoting every
       number with its source file.
+      _(done: K3 fired (§12 (h)); the simulation null was adopted; K4 not fired on the point
+      estimate p_sim = 3/1001 = 3.0e-3 (z 3.77; 2 of 1000 CURN S̄ ≥ 22.07), 95 %
+      Clopper–Pearson interval 2.4e-4–7.2e-3 (§12 (i)); `results/stat/null/K3_K4_2026-12-15.md`)_
 
 ### Phase 4 — Amplitude and comparison
 
@@ -565,16 +587,35 @@ To be specified when reached. The introduction and abstract come last.
 
 ## 12. Amendment log
 
+### 2026-12-15 (i) — K4 resolved under the simulation null; F1 and F3 re-captioned
+**Trigger:** 1000 CURN simulations (jobs 23319410, 23437517). 2 of 1000 reach the observed S̄ = 22.07 (23.97, 24.76), so p_sim = 3/1001 = 3.0e-3 (z 3.77); 95 % Clopper–Pearson interval 2.4e-4–7.2e-3. K3 is confirmed on all 1000: false-alarm rate 10.3 % at nominal 5 % and 3.6 % at 1 %, KS p 2.3e-5, scramble z sd 1.275. The scramble null is too narrow because Γ_HD on NG15's clustered sky has 1.46× the mean square of an isotropic scramble, and the high-variance pairs align with it (×1.12), predicting a variance ratio of 1.63 against the observed 1.60.
+**Decision (Tom):** K4 is judged on the point estimate and is not fired; the paper quotes p with its Monte Carlo interval and says the interval's upper end exceeds 5e-3. F1 now headlines the simulation null, with the scramble null as a labelled secondary. F3 becomes a calibration figure showing the scramble null's false-alarm rate on this array.
+**Rejected:** extending CURN to 3000–5000 simulations (about 130–260 A100-h); declaring K4 fired on the interval's upper bound.
+**Sections touched:** §6 (F1, F3), §8 (K4), §11 (3.3, 3.6, Phase 3 PR line), §12.
+
+### 2026-12-15 (h) — K3 fired; the simulation null is adopted
+**Trigger:** on the 200 CURN simulations (3.3) the scramble null's false-alarm rate is 10.0 % at nominal 5 % (20/200; gate 2–9 %) and 5.0 % at nominal 1 %; KS p 0.024. The CURN scramble z has sd 1.27, so the scramble null is about 27 % too narrow and the headline scramble p (2.0e-4, z 6.96) is overstated. Under K3's fallback, the null built from the CURN simulations, 1 of 200 exceeds the observed S̄ = 22.07: p = 2/201 = 0.00995 (z 3.84). N = 200 cannot resolve K4's p ≤ 5e-3. The HD power check (3.4) passes (median p 8.0e-4).
+**Decision (Tom):** the simulation null is adopted as the headline null, which makes the significance model-dependent; the paper says so. CURN simulations are extended from 200 to 1000 (about 52 A100-h, taking Phase 3 to about 80 A100-h against its 50) so K4 can be resolved. A CPU diagnostic of why the scramble null under-disperses on CURN runs in parallel, for the paper's explanation. The scramble result is kept as a secondary, labelled miscalibrated by K3.
+**Rejected:** reporting p ≈ 0.01 at N = 200; a calibrated or studentised scramble (changes the statistic).
+**Sections touched:** §5 (Phase 3 compute), §8 (K3), §12.
+
+### 2026-12-15 (g) — Check (i) closed as a float64-edge limitation
+**Trigger:** with the floor re-measured at C = I, (i) still fails on J1802−2124 γp at draw (0,0) (|mean| 1.17× floor, t 302) and J0610−2100 γp at (3,99) (1.03×, t −72); γp·T ≈ 2e-3 in both. The route diagnostic (job 23349878) found batched and unbatched gradients agree to 0.3 %, so batching is not the cause. The b₀ probe (job 23394492) found the J1802 mean unchanged within ~1 % whether b₀ is eigen-split, recompressed, or has A₀ directions below 1e-10 removed (3.62–3.65e-6), so the simulator's b₀ is not the cause. Changing only the checkpoint segment, 128/8 to 64/4, which is mathematically identical, moves the J1802 mean 4× (3.6e-6 → 0.95e-6) and the J0610 mean 1.7× (−0.66e-6 → −1.11e-6). The failures are therefore float64 error in the filter's gradient where γp barely affects the likelihood. A small genuine mismatch beneath that error cannot be excluded.
+**Decision (Tom):** (i) is recorded as failing on these flat-γp coordinates (plus J0509−γp at a ~1e-17 score scale) as a known float64-edge limitation. F3 and the null calibration are gated on (ii) and (iv), which pass (innovation variance 1.0008/1.0030/1.0014; ε-score |t| ≤ 1.85). 3.2 is ticked with this caveat.
+**Rejected:** scaling the floor by the segment spread (relaxes a tolerance without settling the cause); further investigation of filter gradient precision before using the simulations.
+**Sections touched:** §11 (3.2), §12.
+
 ### 2026-12-14 (f) — Check (i) floor mismeasured; Phase 3 split
 
 **Trigger:** the PR #142 review found that `arithmetic_floor` evaluated its unbatched gradients at Γ_HD and the batched ones at C = I, so the floor measured the HD–CURN model gap, not rounding. The (i) pass is withdrawn and 3.2 is unticked. The 400-simulation array (job 23319410) had already been submitted from 00eb54e; its scoring (Ḡ, S̄, significance) does not depend on the floor, and check (iv) still passes (|t| ≤ 1.85).
 **Decision (Tom):** let the array run; merge 3.1 and 3.5 now; decide (i) when the C = I rerun (job 23320015) reports; 3.2–3.4 follow in PR #142.
-**Rejected:** cancelling the array before investigating the J1802 γp bias; relaxing (i) for the flat-γp coordinates.
+**Rejected:** cancelling the array before investigating the J1802 γp bias; any waiver for flat-γp coordinates beyond the re-measured C = I floor.
+**Sections touched:** §11 (Phase 3 PR line, 3.1, 3.2, 3.5), §12
 
 ### 2026-12-14 (e) — Check (i) floor and ε-score check; Phase 4 closed
 
 **Trigger:** task 3.2's check (i) failed: max |t| 301.9, 4.29 and 72.4 at the three draws,
-all in γp or σp of pulsars with γp·T ≪ 1, where lnL is nearly flat. There the score's sd
+most in γp or σp of pulsars with γp·T ≪ 1, where lnL is nearly flat. There the score's sd
 across simulations (≈ 1e-7 nat/dex) is below the 64-vs-128 checkpoint-segment gap in some
 coordinates; the batched-vs-unbatched figure first quoted (≈ 6e-5) compared Γ_HD with C = I
 and is withdrawn (PR #142 review) (`results/stat/null/check_i_2026-12-14.md`). Checks (ii) and (iii) pass, and the ε-score
